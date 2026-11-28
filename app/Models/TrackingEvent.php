@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Enums\ShipmentStatus;
+use DomainException;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -10,6 +11,17 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 class TrackingEvent extends Model
 {
     use HasFactory;
+
+    protected static function booted(): void
+    {
+        static::updating(function (): void {
+            throw new DomainException('Tracking events are append-only historical records and cannot be updated.');
+        });
+
+        static::deleting(function (): void {
+            throw new DomainException('Tracking events are historical records and cannot be deleted.');
+        });
+    }
 
     /**
      * @var list<string>

@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Enums\Severity;
 use App\Enums\ShipmentStatus;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -100,5 +101,17 @@ class Shipment extends Model
     public function notifications(): HasMany
     {
         return $this->hasMany(Notification::class);
+    }
+
+    /**
+     * Restrict shipment queries so customers only ever see their own shipments.
+     */
+    public function scopeVisibleTo(Builder $query, User $user): Builder
+    {
+        if ($user->isAdmin() || $user->isOperator()) {
+            return $query;
+        }
+
+        return $query->where('customer_id', $user->id);
     }
 }
