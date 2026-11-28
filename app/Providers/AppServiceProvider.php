@@ -2,6 +2,10 @@
 
 namespace App\Providers;
 
+use App\Models\Carrier;
+use App\Models\Location;
+use App\Policies\CarrierPolicy;
+use App\Policies\LocationPolicy;
 use App\Models\Shipment;
 use App\Models\ShipmentException;
 use App\Models\TrackingEvent;
@@ -35,6 +39,8 @@ class AppServiceProvider extends ServiceProvider
         Gate::policy(TrackingEvent::class, TrackingEventPolicy::class);
         Gate::policy(ShipmentException::class, ShipmentExceptionPolicy::class);
         Gate::policy(User::class, UserPolicy::class);
+        Gate::policy(Carrier::class, CarrierPolicy::class);
+Gate::policy(Location::class, LocationPolicy::class);
 
         RateLimiter::for('login', function (Request $request) {
             $email = strtolower((string) $request->input('email', ''));
