@@ -9,7 +9,9 @@ class ShipmentPolicy
 {
     public function viewAny(User $user): bool
     {
-        return $user->isAdmin() || $user->isOperator() || $user->isCustomer();
+        return $user->isAdmin()
+            || $user->isOperator()
+            || $user->isCustomer();
     }
 
     public function view(User $user, Shipment $shipment): bool
@@ -18,7 +20,8 @@ class ShipmentPolicy
             return true;
         }
 
-        return $user->isCustomer() && (int) $shipment->customer_id === (int) $user->id;
+        return $user->isCustomer()
+            && (int) $shipment->customer_id === (int) $user->id;
     }
 
     public function create(User $user): bool

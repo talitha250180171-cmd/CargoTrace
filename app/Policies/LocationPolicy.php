@@ -2,17 +2,17 @@
 
 namespace App\Policies;
 
-use App\Models\Carrier;
+use App\Models\Location;
 use App\Models\User;
 
-class CarrierPolicy
+class LocationPolicy
 {
     public function viewAny(User $user): bool
     {
         return $user->isAdmin() || $user->isOperator();
     }
 
-    public function view(User $user, Carrier $carrier): bool
+    public function view(User $user, Location $location): bool
     {
         return $user->isAdmin() || $user->isOperator();
     }
@@ -22,12 +22,12 @@ class CarrierPolicy
         return $user->isAdmin();
     }
 
-    public function update(User $user, Carrier $carrier): bool
+    public function update(User $user, Location $location): bool
     {
         return $user->isAdmin();
     }
 
-    public function delete(User $user, Carrier $carrier): bool
+    public function delete(User $user, Location $location): bool
     {
         return $user->isAdmin();
     }

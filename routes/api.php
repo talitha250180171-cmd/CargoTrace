@@ -2,16 +2,87 @@
 
 use App\Http\Controllers\Api\Admin\UserController as ApiAdminUserController;
 use App\Http\Controllers\Api\AuthController;
+use App\Http\Controllers\Api\CarrierController;
+use App\Http\Controllers\Api\LocationController;
+use App\Http\Controllers\Api\ShipmentController;
 use Illuminate\Support\Facades\Route;
 
+/*
+|--------------------------------------------------------------------------
+| Public Authentication Routes
+|--------------------------------------------------------------------------
+*/
+
 Route::post('/register', [AuthController::class, 'register']);
-Route::post('/login', [AuthController::class, 'login'])->middleware('throttle:login');
+
+Route::post('/login', [AuthController::class, 'login'])
+    ->middleware('throttle:login');
+
+/*
+|--------------------------------------------------------------------------
+| Authenticated Routes
+|--------------------------------------------------------------------------
+*/
 
 Route::middleware('auth:sanctum')->group(function () {
+
+    /*
+    | Authentication
+    */
+
     Route::post('/logout', [AuthController::class, 'logout']);
+
     Route::get('/user', [AuthController::class, 'user']);
 
-    Route::middleware('role:admin')->prefix('admin')->group(function () {
-        Route::get('/users', [ApiAdminUserController::class, 'index']);
-    });
+    /*
+    | Shipments
+    */
+
+    Route::get('/shipments', [ShipmentController::class, 'index']);
+
+    Route::post('/shipments', [ShipmentController::class, 'store']);
+
+    Route::get('/shipments/{id}', [ShipmentController::class, 'show'])
+        ->whereNumber('id');
+
+    Route::put('/shipments/{id}', [ShipmentController::class, 'update'])
+        ->whereNumber('id');
+
+    Route::patch('/shipments/{id}', [ShipmentController::class, 'update'])
+        ->whereNumber('id');
+
+    Route::delete('/shipments/{id}', [ShipmentController::class, 'destroy'])
+        ->whereNumber('id');
+
+    /*
+    | Carriers
+    */
+
+    Route::get('/carriers', [CarrierController::class, 'index']);
+
+    Route::post('/carriers', [CarrierController::class, 'store']);
+
+    /*
+    | Locations
+    */
+
+    Route::get('/locations', [LocationController::class, 'index']);
+
+    Route::post('/locations', [LocationController::class, 'store']);
+
+    /*
+    | Admin
+    */
+
+    Route::middleware('role:admin')
+        ->prefix('admin')
+        ->group(function () {
+
+            Route::get('/users', [
+                ApiAdminUserController::class,
+                'index',
+            ]);
+
+        });
+
 });
