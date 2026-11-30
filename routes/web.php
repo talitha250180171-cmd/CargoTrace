@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Web\ShipmentEtaController;
 use App\Http\Controllers\Web\TrackingController;
 use App\Http\Controllers\Web\Admin\UserController as AdminUserController;
 use App\Http\Controllers\Web\AuthController;
@@ -24,13 +25,14 @@ Route::middleware('auth')->group(function () {
     Route::get('/dashboard', [AuthController::class, 'dashboard'])->name('dashboard');
 
     // Shipments
+
     Route::post('/shipments/{id}/tracking', [TrackingController::class, 'store'])
     ->whereNumber('id')
     ->name('shipments.tracking.store');
-    
-    Route::post('/shipments/{id}/tracking', [TrackingController::class, 'store'])
+
+    Route::patch('/shipments/{id}/eta', [ShipmentEtaController::class, 'update'])
     ->whereNumber('id')
-    ->name('shipments.tracking.store');
+    ->name('shipments.eta.update');
 
     Route::get('/shipments', [ShipmentController::class, 'index'])->name('shipments.index');
     Route::get('/shipments/create', [ShipmentController::class, 'create'])->name('shipments.create');
