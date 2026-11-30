@@ -66,4 +66,17 @@ return [
         ],
     ],
 
+    /*
+    |--------------------------------------------------------------------------
+    | Tracking Event Validation
+    |--------------------------------------------------------------------------
+    */
+    'tracking' => [
+        // Allow up to five minutes of clock difference for submitted events.
+        'future_tolerance_minutes' => (int) env(
+            'TRACKING_FUTURE_TOLERANCE_MINUTES',
+            5
+        ),
+    ],
+
 ];

@@ -12,6 +12,11 @@ use Illuminate\Validation\ValidationException;
 
 class ShipmentService
 {
+        public function __construct(
+        private readonly EtaService $etaService
+    ) {
+    }
+
     public function list(
         User $user,
         array $filters = [],
@@ -138,6 +143,16 @@ class ShipmentService
             );
 
             $shipment->update($data);
+
+            // Recalculate delay whenever expected or estimated arrival changes.
+$this->etaService->calculateAndUpdate($shipment);
+
+return $shipment->refresh()->load([
+    'customer',
+    'carrier',
+    'origin',
+    'destination',
+]);
 
             return $shipment->refresh()->load([
                 'customer',

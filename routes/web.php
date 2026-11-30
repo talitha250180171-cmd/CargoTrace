@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Web\TrackingController;
 use App\Http\Controllers\Web\Admin\UserController as AdminUserController;
 use App\Http\Controllers\Web\AuthController;
 use App\Http\Controllers\Web\CarrierController;
@@ -23,6 +24,14 @@ Route::middleware('auth')->group(function () {
     Route::get('/dashboard', [AuthController::class, 'dashboard'])->name('dashboard');
 
     // Shipments
+    Route::post('/shipments/{id}/tracking', [TrackingController::class, 'store'])
+    ->whereNumber('id')
+    ->name('shipments.tracking.store');
+    
+    Route::post('/shipments/{id}/tracking', [TrackingController::class, 'store'])
+    ->whereNumber('id')
+    ->name('shipments.tracking.store');
+
     Route::get('/shipments', [ShipmentController::class, 'index'])->name('shipments.index');
     Route::get('/shipments/create', [ShipmentController::class, 'create'])->name('shipments.create');
     Route::post('/shipments', [ShipmentController::class, 'store'])->name('shipments.store');

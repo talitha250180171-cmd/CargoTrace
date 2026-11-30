@@ -71,13 +71,18 @@ class ShipmentController extends Controller
     }
 
     public function show(Request $request, int $id)
-    {
-        $shipment = $this->shipmentService->findVisible($request->user(), $id);
+{
+    $shipment = $this->shipmentService->findVisible(
+        $request->user(),
+        $id
+    );
 
-        $this->authorize('view', $shipment);
+    $this->authorize('view', $shipment);
 
-        return view('shipments.show', compact('shipment'));
-    }
+    $locations = Location::orderBy('name')->get();
+
+    return view('shipments.show', compact('shipment', 'locations'));
+}
 
     public function edit(Request $request, int $id)
     {

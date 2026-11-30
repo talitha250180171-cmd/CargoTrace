@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Api\TrackingController;
 use App\Http\Controllers\Api\Admin\UserController as ApiAdminUserController;
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\CarrierController;
@@ -38,6 +39,13 @@ Route::middleware('auth:sanctum')->group(function () {
     | Shipments
     */
 
+    // Tracking
+Route::get('/shipments/{id}/tracking', [TrackingController::class, 'index'])
+    ->whereNumber('id');
+
+Route::post('/shipments/{id}/tracking', [TrackingController::class, 'store'])
+    ->whereNumber('id');
+
     Route::get('/shipments', [ShipmentController::class, 'index']);
 
     Route::post('/shipments', [ShipmentController::class, 'store']);
@@ -53,7 +61,7 @@ Route::middleware('auth:sanctum')->group(function () {
 
     Route::delete('/shipments/{id}', [ShipmentController::class, 'destroy'])
         ->whereNumber('id');
-
+        
     /*
     | Carriers
     */
