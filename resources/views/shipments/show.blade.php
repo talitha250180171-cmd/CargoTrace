@@ -233,6 +233,10 @@
 {{-- Exceptions --}}
 <div class="bg-white p-5 rounded shadow-sm mt-5">
     <h2 class="font-bold text-lg mb-4">Shipment Exceptions</h2>
+<a href="{{ route('shipments.exceptions.index', $shipment->id) }}"
+   class="inline-block bg-blue-600 text-white px-4 py-2 rounded mb-4 hover:bg-blue-700">
+    Kelola Exceptions
+</a>
 
     @forelse($shipment->exceptions as $exception)
         <div class="border-b py-3">

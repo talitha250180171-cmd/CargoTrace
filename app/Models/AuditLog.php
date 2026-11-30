@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use DomainException;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -11,6 +12,17 @@ class AuditLog extends Model
     use HasFactory;
 
     public const UPDATED_AT = null;
+
+    protected static function booted(): void
+    {
+        static::updating(function (): void {
+            throw new DomainException('Audit logs are immutable and cannot be updated.');
+        });
+
+        static::deleting(function (): void {
+            throw new DomainException('Audit logs are immutable and cannot be deleted.');
+        });
+    }
 
     /**
      * @var list<string>

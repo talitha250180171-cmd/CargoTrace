@@ -5,6 +5,8 @@ namespace App\Services;
 use App\Enums\ExceptionStatus;
 use App\Enums\ExceptionType;
 use App\Enums\Severity;
+use App\Models\AuditLog;
+use App\Models\Notification;
 use App\Models\Shipment;
 use App\Models\ShipmentException;
 use App\Models\User;
@@ -14,9 +16,8 @@ use Illuminate\Support\Facades\DB;
 class ExceptionService
 {
     /**
-     * Record a new operational exception in OPEN status.
-     *
-     * @param  array{type: ExceptionType|string, severity: Severity|string, description: string, detected_at?: mixed}  $data
+     * Create a permanent exception record, notify the shipment customer,
+     * and write an audit entry in one database transaction.
      */
     public function createException(Shipment $shipment, User $actor, array $data): ShipmentException
     {
@@ -29,7 +30,7 @@ class ExceptionService
                 ? $data['severity']
                 : Severity::from((string) $data['severity']);
 
-            return ShipmentException::create([
+            $exception = ShipmentException::create([
                 'shipment_id' => $shipment->id,
                 'type' => $type,
                 'severity' => $severity,
@@ -38,36 +39,99 @@ class ExceptionService
                 'detected_at' => $data['detected_at'] ?? now(),
                 'created_by' => $actor->id,
             ]);
+
+            $snapshot = [
+                'shipment_id' => $shipment->id,
+                'type' => $type->value,
+                'severity' => $severity->value,
+                'status' => ExceptionStatus::OPEN->value,
+                'description' => $exception->description,
+                'detected_at' => $exception->detected_at?->toISOString(),
+            ];
+
+            AuditLog::create([
+                'user_id' => $actor->id,
+                'action' => 'SHIPMENT_EXCEPTION_CREATED',
+                'entity_type' => ShipmentException::class,
+                'entity_id' => $exception->id,
+                'old_values' => null,
+                'new_values' => $snapshot,
+                'ip_address' => request()->ip(),
+            ]);
+
+            // Notify the shipment owner; do not notify unrelated customers.
+            if ($shipment->customer_id) {
+                Notification::create([
+                    'user_id' => $shipment->customer_id,
+                    'shipment_id' => $shipment->id,
+                    'type' => 'SHIPMENT_EXCEPTION_CREATED',
+                    'message' => "Ada masalah baru pada pengiriman {$shipment->shipment_number}: {$type->value}.",
+                ]);
+            }
+
+            return $exception->refresh();
         });
     }
 
     /**
-     * Controlled status lifecycle transition: OPEN -> INVESTIGATING -> RESOLVED.
+     * Apply only allowed lifecycle transitions and record their history.
      */
-    public function transitionStatus(ShipmentException $exception, ExceptionStatus $targetStatus): ShipmentException
-    {
-        return DB::transaction(function () use ($exception, $targetStatus): ShipmentException {
-            $currentStatus = $exception->status;
+    public function transitionStatus(
+        ShipmentException $exception,
+        ExceptionStatus $targetStatus,
+        User $actor
+    ): ShipmentException {
+        return DB::transaction(function () use ($exception, $targetStatus, $actor): ShipmentException {
+            $locked = ShipmentException::query()
+                ->whereKey($exception->id)
+                ->lockForUpdate()
+                ->firstOrFail();
 
-            if (! $currentStatus instanceof ExceptionStatus) {
-                $currentStatus = ExceptionStatus::from((string) $currentStatus);
-            }
+            $currentStatus = $locked->status instanceof ExceptionStatus
+                ? $locked->status
+                : ExceptionStatus::from((string) $locked->status);
 
             if (! $currentStatus->canTransitionTo($targetStatus)) {
                 throw new DomainException(
-                    "Cannot transition exception #{$exception->id} from {$currentStatus->value} to {$targetStatus->value}."
+                    "Cannot transition exception #{$locked->id} from {$currentStatus->value} to {$targetStatus->value}."
                 );
             }
 
-            $exception->status = $targetStatus;
+            $oldValues = ['status' => $currentStatus->value];
 
-            if ($targetStatus === ExceptionStatus::RESOLVED && $exception->resolved_at === null) {
-                $exception->resolved_at = now();
+            $locked->status = $targetStatus;
+
+            if ($targetStatus === ExceptionStatus::RESOLVED && $locked->resolved_at === null) {
+                $locked->resolved_at = now();
             }
 
-            $exception->save();
+            $locked->save();
 
-            return $exception->refresh();
+            AuditLog::create([
+                'user_id' => $actor->id,
+                'action' => 'SHIPMENT_EXCEPTION_STATUS_CHANGED',
+                'entity_type' => ShipmentException::class,
+                'entity_id' => $locked->id,
+                'old_values' => $oldValues,
+                'new_values' => [
+                    'status' => $targetStatus->value,
+                    'resolved_at' => $locked->resolved_at?->toISOString(),
+                ],
+                'ip_address' => request()->ip(),
+            ]);
+
+            $locked->loadMissing('shipment');
+
+            if ($locked->shipment?->customer_id) {
+                Notification::create([
+                    'user_id' => $locked->shipment->customer_id,
+                    'shipment_id' => $locked->shipment_id,
+                    'type' => 'SHIPMENT_EXCEPTION_STATUS_CHANGED',
+                    'message' => "Status masalah pengiriman {$locked->shipment->shipment_number} berubah menjadi {$targetStatus->value}.",
+                ]);
+            }
+
+            return $locked->refresh();
         });
     }
 }

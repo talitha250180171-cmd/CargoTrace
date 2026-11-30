@@ -1,0 +1,862 @@
+{
+	"info": {
+		"_postman_id": "7f3a9d1c-8e62-4c9a-9c4b-1b2a3c4d5e6f",
+		"name": "CargoTrace API",
+		"description": "Postman Collection v2.1 for CargoTrace REST API, generated strictly from routes/api.php, API controllers, and FormRequest validation classes.",
+		"schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+	},
+	"auth": {
+		"type": "bearer",
+		"bearer": [
+			{
+				"key": "token",
+				"value": "{{token}}",
+				"type": "string"
+			}
+		]
+	},
+	"variable": [
+		{
+			"key": "base_url",
+			"value": "http://localhost:8000",
+			"type": "string"
+		},
+		{
+			"key": "token",
+			"value": "",
+			"type": "string"
+		}
+	],
+	"item": [
+		{
+			"name": "Authentication",
+			"item": [
+				{
+					"name": "Register (Customer)",
+					"request": {
+						"auth": {
+							"type": "noauth"
+						},
+						"method": "POST",
+						"header": [
+							{
+								"key": "Accept",
+								"value": "application/json",
+								"type": "text"
+							},
+							{
+								"key": "Content-Type",
+								"value": "application/json",
+								"type": "text"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n    \"name\": \"Demo Customer\",\n    \"email\": \"new.customer@cargotrace.test\",\n    \"password\": \"Password123!\",\n    \"password_confirmation\": \"Password123!\",\n    \"device_name\": \"postman\"\n}",
+							"options": {
+								"raw": {
+									"language": "json"
+								}
+							}
+						},
+						"url": {
+							"raw": "{{base_url}}/api/register",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"api",
+								"register"
+							]
+						},
+						"description": "Public registration. Always assigns the customer role and returns 201 with user + Bearer token."
+					},
+					"response": []
+				},
+				{
+					"name": "Login",
+					"request": {
+						"auth": {
+							"type": "noauth"
+						},
+						"method": "POST",
+						"header": [
+							{
+								"key": "Accept",
+								"value": "application/json",
+								"type": "text"
+							},
+							{
+								"key": "Content-Type",
+								"value": "application/json",
+								"type": "text"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n    \"email\": \"operator@cargotrace.test\",\n    \"password\": \"CargoTraceDemo123!\",\n    \"remember\": false,\n    \"device_name\": \"postman\"\n}",
+							"options": {
+								"raw": {
+									"language": "json"
+								}
+							}
+						},
+						"url": {
+							"raw": "{{base_url}}/api/login",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"api",
+								"login"
+							]
+						},
+						"description": "Authenticates a user (rate-limited by throttle:login) and issues a Sanctum Bearer token. Copy the returned token into the {{token}} collection variable."
+					},
+					"response": []
+				},
+				{
+					"name": "Get Authenticated User",
+					"request": {
+						"method": "GET",
+						"header": [
+							{
+								"key": "Accept",
+								"value": "application/json",
+								"type": "text"
+							}
+						],
+						"url": {
+							"raw": "{{base_url}}/api/user",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"api",
+								"user"
+							]
+						},
+						"description": "Returns the currently authenticated user via UserResource."
+					},
+					"response": []
+				},
+				{
+					"name": "Logout",
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Accept",
+								"value": "application/json",
+								"type": "text"
+							}
+						],
+						"url": {
+							"raw": "{{base_url}}/api/logout",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"api",
+								"logout"
+							]
+						},
+						"description": "Revokes the current Sanctum personal access token."
+					},
+					"response": []
+				}
+			]
+		},
+		{
+			"name": "Shipments",
+			"item": [
+				{
+					"name": "List Shipments",
+					"request": {
+						"method": "GET",
+						"header": [
+							{
+								"key": "Accept",
+								"value": "application/json",
+								"type": "text"
+							}
+						],
+						"url": {
+							"raw": "{{base_url}}/api/shipments",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"api",
+								"shipments"
+							],
+							"query": [
+								{
+									"key": "search",
+									"value": "",
+									"description": "Filter by shipment_number or cargo_type",
+									"disabled": true
+								},
+								{
+									"key": "status",
+									"value": "IN_TRANSIT",
+									"description": "CREATED | BOOKED | PICKED_UP | IN_TRANSIT | DELIVERED | CANCELLED",
+									"disabled": true
+								},
+								{
+									"key": "carrier_id",
+									"value": "1",
+									"disabled": true
+								},
+								{
+									"key": "origin_id",
+									"value": "1",
+									"disabled": true
+								},
+								{
+									"key": "destination_id",
+									"value": "2",
+									"disabled": true
+								},
+								{
+									"key": "date_from",
+									"value": "2026-11-01",
+									"description": "Filter expected_arrival >=",
+									"disabled": true
+								},
+								{
+									"key": "date_to",
+									"value": "2026-12-31",
+									"description": "Filter expected_arrival <=",
+									"disabled": true
+								},
+								{
+									"key": "is_delayed",
+									"value": "true",
+									"description": "true or false",
+									"disabled": true
+								},
+								{
+									"key": "sort",
+									"value": "created_at",
+									"description": "created_at | expected_arrival | shipment_number | current_status",
+									"disabled": true
+								},
+								{
+									"key": "direction",
+									"value": "desc",
+									"description": "asc | desc",
+									"disabled": true
+								},
+								{
+									"key": "per_page",
+									"value": "15",
+									"description": "1 to 100",
+									"disabled": true
+								}
+							]
+						},
+						"description": "Lists paginated shipments. Customers only see their own shipments; Admin and Operator see all."
+					},
+					"response": []
+				},
+				{
+					"name": "Create Shipment",
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Accept",
+								"value": "application/json",
+								"type": "text"
+							},
+							{
+								"key": "Content-Type",
+								"value": "application/json",
+								"type": "text"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n    \"customer_id\": 3,\n    \"carrier_id\": 1,\n    \"origin_id\": 1,\n    \"destination_id\": 2,\n    \"cargo_type\": \"Electronics\",\n    \"weight_kg\": 1250.50,\n    \"volume_cbm\": 18.25,\n    \"expected_departure\": \"2026-12-02 08:00:00\",\n    \"expected_arrival\": \"2026-12-20 18:00:00\"\n}",
+							"options": {
+								"raw": {
+									"language": "json"
+								}
+							}
+						},
+						"url": {
+							"raw": "{{base_url}}/api/shipments",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"api",
+								"shipments"
+							]
+						},
+						"description": "Admin/Operator only. shipment_number and initial CREATED status are generated automatically by ShipmentService."
+					},
+					"response": []
+				},
+				{
+					"name": "Get Shipment Detail",
+					"request": {
+						"method": "GET",
+						"header": [
+							{
+								"key": "Accept",
+								"value": "application/json",
+								"type": "text"
+							}
+						],
+						"url": {
+							"raw": "{{base_url}}/api/shipments/:id",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"api",
+								"shipments",
+								":id"
+							],
+							"variable": [
+								{
+									"key": "id",
+									"value": "1"
+								}
+							]
+						},
+						"description": "Returns full shipment details including customer, carrier, origin, destination, items, and tracking_events."
+					},
+					"response": []
+				},
+				{
+					"name": "Update Shipment (PUT)",
+					"request": {
+						"method": "PUT",
+						"header": [
+							{
+								"key": "Accept",
+								"value": "application/json",
+								"type": "text"
+							},
+							{
+								"key": "Content-Type",
+								"value": "application/json",
+								"type": "text"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n    \"customer_id\": 3,\n    \"carrier_id\": 1,\n    \"origin_id\": 1,\n    \"destination_id\": 2,\n    \"cargo_type\": \"Medical Equipment\",\n    \"weight_kg\": 1300.00,\n    \"volume_cbm\": 19.00,\n    \"expected_departure\": \"2026-12-02 09:00:00\",\n    \"expected_arrival\": \"2026-12-21 12:00:00\"\n}",
+							"options": {
+								"raw": {
+									"language": "json"
+								}
+							}
+						},
+						"url": {
+							"raw": "{{base_url}}/api/shipments/:id",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"api",
+								"shipments",
+								":id"
+							],
+							"variable": [
+								{
+									"key": "id",
+									"value": "1"
+								}
+							]
+						},
+						"description": "Admin/Operator only. Updates shipment fields and recalculates delay via EtaService."
+					},
+					"response": []
+				},
+				{
+					"name": "Partial Update Shipment (PATCH)",
+					"request": {
+						"method": "PATCH",
+						"header": [
+							{
+								"key": "Accept",
+								"value": "application/json",
+								"type": "text"
+							},
+							{
+								"key": "Content-Type",
+								"value": "application/json",
+								"type": "text"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n    \"cargo_type\": \"Temperature-Controlled Electronics\",\n    \"weight_kg\": 1350.00\n}",
+							"options": {
+								"raw": {
+									"language": "json"
+								}
+							}
+						},
+						"url": {
+							"raw": "{{base_url}}/api/shipments/:id",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"api",
+								"shipments",
+								":id"
+							],
+							"variable": [
+								{
+									"key": "id",
+									"value": "1"
+								}
+							]
+						},
+						"description": "Admin/Operator only. Supports partial updates for fields defined in UpdateShipmentRequest."
+					},
+					"response": []
+				},
+				{
+					"name": "Delete Shipment",
+					"request": {
+						"method": "DELETE",
+						"header": [
+							{
+								"key": "Accept",
+								"value": "application/json",
+								"type": "text"
+							}
+						],
+						"url": {
+							"raw": "{{base_url}}/api/shipments/:id",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"api",
+								"shipments",
+								":id"
+							],
+							"variable": [
+								{
+									"key": "id",
+									"value": "1"
+								}
+							]
+						},
+						"description": "Admin only. Returns 422 if the shipment already has tracking events or exceptions."
+					},
+					"response": []
+				}
+			]
+		},
+		{
+			"name": "Tracking",
+			"item": [
+				{
+					"name": "List Shipment Tracking Events",
+					"request": {
+						"method": "GET",
+						"header": [
+							{
+								"key": "Accept",
+								"value": "application/json",
+								"type": "text"
+							}
+						],
+						"url": {
+							"raw": "{{base_url}}/api/shipments/:id/tracking",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"api",
+								"shipments",
+								":id",
+								"tracking"
+							],
+							"variable": [
+								{
+									"key": "id",
+									"value": "1"
+								}
+							]
+						},
+						"description": "Returns chronological tracking events for a visible shipment."
+					},
+					"response": []
+				},
+				{
+					"name": "Add Tracking Event",
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Accept",
+								"value": "application/json",
+								"type": "text"
+							},
+							{
+								"key": "Content-Type",
+								"value": "application/json",
+								"type": "text"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n    \"event_type\": \"STATUS_UPDATE\",\n    \"status\": \"BOOKED\",\n    \"location_id\": 1,\n    \"latitude\": 1.2644000,\n    \"longitude\": 103.8220000,\n    \"description\": \"Booking confirmed with carrier\",\n    \"occurred_at\": \"2026-12-01 10:00:00\",\n    \"is_exception\": false\n}",
+							"options": {
+								"raw": {
+									"language": "json"
+								}
+							}
+						},
+						"url": {
+							"raw": "{{base_url}}/api/shipments/:id/tracking",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"api",
+								"shipments",
+								":id",
+								"tracking"
+							],
+							"variable": [
+								{
+									"key": "id",
+									"value": "1"
+								}
+							]
+						},
+						"description": "Admin/Operator only. Append-only tracking event; validates chronological order and ShipmentStatus transitions."
+					},
+					"response": []
+				}
+			]
+		},
+		{
+			"name": "Carriers",
+			"item": [
+				{
+					"name": "List Carriers",
+					"request": {
+						"method": "GET",
+						"header": [
+							{
+								"key": "Accept",
+								"value": "application/json",
+								"type": "text"
+							}
+						],
+						"url": {
+							"raw": "{{base_url}}/api/carriers",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"api",
+								"carriers"
+							],
+							"query": [
+								{
+									"key": "per_page",
+									"value": "15",
+									"description": "1 to 100",
+									"disabled": true
+								}
+							]
+						},
+						"description": "Returns paginated carriers (authorized via CarrierPolicy::viewAny)."
+					},
+					"response": []
+				},
+				{
+					"name": "Create Carrier",
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Accept",
+								"value": "application/json",
+								"type": "text"
+							},
+							{
+								"key": "Content-Type",
+								"value": "application/json",
+								"type": "text"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n    \"name\": \"Maersk Line\",\n    \"code\": \"MAEU\",\n    \"contact_email\": \"ops@maersk.test\",\n    \"is_active\": true\n}",
+							"options": {
+								"raw": {
+									"language": "json"
+								}
+							}
+						},
+						"url": {
+							"raw": "{{base_url}}/api/carriers",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"api",
+								"carriers"
+							]
+						},
+						"description": "Admin only (authorized via CarrierPolicy::create)."
+					},
+					"response": []
+				}
+			]
+		},
+		{
+			"name": "Locations",
+			"item": [
+				{
+					"name": "List Locations",
+					"request": {
+						"method": "GET",
+						"header": [
+							{
+								"key": "Accept",
+								"value": "application/json",
+								"type": "text"
+							}
+						],
+						"url": {
+							"raw": "{{base_url}}/api/locations",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"api",
+								"locations"
+							],
+							"query": [
+								{
+									"key": "per_page",
+									"value": "15",
+									"description": "1 to 100",
+									"disabled": true
+								}
+							]
+						},
+						"description": "Returns paginated locations (authorized via LocationPolicy::viewAny)."
+					},
+					"response": []
+				},
+				{
+					"name": "Create Location",
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Accept",
+								"value": "application/json",
+								"type": "text"
+							},
+							{
+								"key": "Content-Type",
+								"value": "application/json",
+								"type": "text"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n    \"name\": \"Port of Singapore\",\n    \"city\": \"Singapore\",\n    \"country\": \"Singapore\",\n    \"latitude\": 1.2644000,\n    \"longitude\": 103.8220000\n}",
+							"options": {
+								"raw": {
+									"language": "json"
+								}
+							}
+						},
+						"url": {
+							"raw": "{{base_url}}/api/locations",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"api",
+								"locations"
+							]
+						},
+						"description": "Admin only (authorized via LocationPolicy::create)."
+					},
+					"response": []
+				}
+			]
+		},
+		{
+			"name": "Exceptions",
+			"item": [
+				{
+					"name": "List Shipment Exceptions",
+					"request": {
+						"method": "GET",
+						"header": [
+							{
+								"key": "Accept",
+								"value": "application/json",
+								"type": "text"
+							}
+						],
+						"url": {
+							"raw": "{{base_url}}/api/shipments/:shipmentId/exceptions",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"api",
+								"shipments",
+								":shipmentId",
+								"exceptions"
+							],
+							"variable": [
+								{
+									"key": "shipmentId",
+									"value": "1"
+								}
+							]
+						},
+						"description": "Lists exceptions for a visible shipment."
+					},
+					"response": []
+				},
+				{
+					"name": "Create Shipment Exception",
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Accept",
+								"value": "application/json",
+								"type": "text"
+							},
+							{
+								"key": "Content-Type",
+								"value": "application/json",
+								"type": "text"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n    \"type\": \"CUSTOMS_HOLD\",\n    \"severity\": \"MEDIUM\",\n    \"description\": \"Container selected for customs document inspection.\",\n    \"detected_at\": \"2026-12-01 00:30:00\"\n}",
+							"options": {
+								"raw": {
+									"language": "json"
+								}
+							}
+						},
+						"url": {
+							"raw": "{{base_url}}/api/shipments/:shipmentId/exceptions",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"api",
+								"shipments",
+								":shipmentId",
+								"exceptions"
+							],
+							"variable": [
+								{
+									"key": "shipmentId",
+									"value": "1"
+								}
+							]
+						},
+						"description": "Admin/Operator only. type: CUSTOMS_HOLD | WEATHER_DELAY | PORT_CONGESTION | DAMAGED | MISROUTED | DOCUMENTATION_ISSUE; severity: LOW | MEDIUM | HIGH; detected_at must be <= now."
+					},
+					"response": []
+				},
+				{
+					"name": "Update Exception Status",
+					"request": {
+						"method": "PATCH",
+						"header": [
+							{
+								"key": "Accept",
+								"value": "application/json",
+								"type": "text"
+							},
+							{
+								"key": "Content-Type",
+								"value": "application/json",
+								"type": "text"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n    \"status\": \"INVESTIGATING\"\n}",
+							"options": {
+								"raw": {
+									"language": "json"
+								}
+							}
+						},
+						"url": {
+							"raw": "{{base_url}}/api/exceptions/:exceptionId",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"api",
+								"exceptions",
+								":exceptionId"
+							],
+							"variable": [
+								{
+									"key": "exceptionId",
+									"value": "1"
+								}
+							]
+						},
+						"description": "Admin/Operator only. Allowed transitions: OPEN -> INVESTIGATING -> RESOLVED (also OPEN -> RESOLVED)."
+					},
+					"response": []
+				}
+			]
+		},
+		{
+			"name": "Admin",
+			"item": [
+				{
+					"name": "List Users (Admin Only)",
+					"request": {
+						"method": "GET",
+						"header": [
+							{
+								"key": "Accept",
+								"value": "application/json",
+								"type": "text"
+							}
+						],
+						"url": {
+							"raw": "{{base_url}}/api/admin/users",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"api",
+								"admin",
+								"users"
+							]
+						},
+						"description": "Admin role only (role:admin middleware + UserPolicy::viewAny)."
+					},
+					"response": []
+				}
+			]
+		}
+	]
+}

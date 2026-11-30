@@ -2,10 +2,14 @@
 
 use App\Http\Controllers\Web\ShipmentEtaController;
 use App\Http\Controllers\Web\TrackingController;
+use App\Http\Controllers\Web\ShipmentExceptionController;
+use App\Http\Controllers\Web\Admin\AuditLogController as AdminAuditLogController;
 use App\Http\Controllers\Web\Admin\UserController as AdminUserController;
 use App\Http\Controllers\Web\AuthController;
 use App\Http\Controllers\Web\CarrierController;
+use App\Http\Controllers\Web\DashboardController;
 use App\Http\Controllers\Web\LocationController;
+use App\Http\Controllers\Web\NotificationController;
 use App\Http\Controllers\Web\ShipmentController;
 use Illuminate\Support\Facades\Route;
 
@@ -22,7 +26,23 @@ Route::middleware('guest')->group(function () {
 
 Route::middleware('auth')->group(function () {
     Route::post('/logout', [AuthController::class, 'logout'])->name('logout');
-    Route::get('/dashboard', [AuthController::class, 'dashboard'])->name('dashboard');
+    Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
+    Route::get('/notifications', [NotificationController::class, 'index'])->name('notifications.index');
+    Route::patch('/notifications/{notification}/read', [NotificationController::class, 'markAsRead'])
+        ->whereNumber('notification')
+        ->name('notifications.read');
+    // Shipment Exceptions
+    Route::get('/shipments/{shipmentId}/exceptions', [ShipmentExceptionController::class, 'index'])
+        ->whereNumber('shipmentId')
+        ->name('shipments.exceptions.index');
+
+    Route::post('/shipments/{shipmentId}/exceptions', [ShipmentExceptionController::class, 'store'])
+        ->whereNumber('shipmentId')
+        ->name('shipments.exceptions.store');
+
+    Route::patch('/exceptions/{exceptionId}', [ShipmentExceptionController::class, 'update'])
+        ->whereNumber('exceptionId')
+        ->name('shipments.exceptions.update');
 
     // Shipments
 
@@ -49,6 +69,7 @@ Route::middleware('auth')->group(function () {
     // Admin-only management
     Route::middleware('role:admin')->prefix('admin')->name('admin.')->group(function () {
         Route::get('/users', [AdminUserController::class, 'index'])->name('users.index');
+        Route::get('/audit-logs', [AdminAuditLogController::class, 'index'])->name('audit-logs.index');
 
         Route::get('/carriers/create', [CarrierController::class, 'create'])->name('carriers.create');
         Route::post('/carriers', [CarrierController::class, 'store'])->name('carriers.store');

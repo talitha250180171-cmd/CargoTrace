@@ -16,6 +16,7 @@
             <div class="flex flex-wrap items-center gap-4 text-sm">
                 <a href="{{ route('dashboard') }}" class="hover:text-blue-300">Dashboard</a>
                 <a href="{{ route('shipments.index') }}" class="hover:text-blue-300">Shipments</a>
+                <a href="{{ route('notifications.index') }}" class="hover:text-blue-300">Notifications</a>
 
                 @if(auth()->user()->isAdmin() || auth()->user()->isOperator())
                     <a href="{{ route('carriers.index') }}" class="hover:text-blue-300">Carriers</a>
@@ -24,6 +25,7 @@
 
                 @if(auth()->user()->isAdmin())
                     <a href="{{ route('admin.users.index') }}" class="hover:text-blue-300">Users</a>
+                    <a href="{{ route('admin.audit-logs.index') }}" class="hover:text-blue-300">Audit Logs</a>
                 @endif
             </div>
 

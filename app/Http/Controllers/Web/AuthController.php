@@ -66,11 +66,4 @@ class AuthController extends Controller
 
         return redirect()->route('login');
     }
-
-    public function dashboard(Request $request): View
-    {
-        return view('dashboard', [
-            'user' => $request->user(),
-        ]);
-    }
 }

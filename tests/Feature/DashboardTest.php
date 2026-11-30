@@ -1,0 +1,204 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Enums\ExceptionStatus;
+use App\Enums\ExceptionType;
+use App\Enums\Severity;
+use App\Enums\ShipmentStatus;
+use App\Enums\UserRole;
+use App\Models\Carrier;
+use App\Models\ShipmentException;
+use App\Services\DashboardService;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\Concerns\CreatesCargoData;
+use Tests\TestCase;
+
+class DashboardTest extends TestCase
+{
+    use CreatesCargoData;
+    use RefreshDatabase;
+
+    public function test_guest_cannot_access_dashboard(): void
+    {
+        $this->get(route('dashboard'))
+            ->assertRedirect(route('login'));
+    }
+
+    public function test_dashboard_handles_empty_database_safely(): void
+    {
+        $admin = $this->makeUser(UserRole::ADMIN, 'admin@dash.test');
+
+        $response = $this->actingAs($admin)->get(route('dashboard'));
+
+        $response->assertOk()
+            ->assertSee('Total Shipments')
+            ->assertSee('0.0%')
+            ->assertSee('Belum ada shipment.')
+            ->assertSee('Tidak ada shipment yang terlambat.')
+            ->assertSee('Tidak ada open exception.');
+
+        $summary = app(DashboardService::class)->getSummary($admin);
+
+        $this->assertSame(0, $summary['stats']['total_shipments']);
+        $this->assertSame(0.0, $summary['rates']['delay_rate']);
+        $this->assertSame(0.0, $summary['rates']['exception_rate']);
+        $this->assertSame(0.0, $summary['rates']['on_time_delivery_rate']);
+    }
+
+    public function test_admin_and_operator_see_accurate_real_database_metrics_and_configurable_scenario(): void
+    {
+        config()->set('cargotrace.scenario.delay_threshold_hours', 10);
+        config()->set('cargotrace.scenario.kpi_name', 'custom on-time KPI');
+
+        $admin = $this->makeUser(UserRole::ADMIN, 'admin@metrics.test');
+        $operator = $this->makeUser(UserRole::OPERATOR, 'op@metrics.test');
+        $customer = $this->makeUser(UserRole::CUSTOMER, 'cust@metrics.test');
+
+        $carrierTwo = Carrier::create([
+            'name' => 'Ocean Express',
+            'code' => 'OEX',
+            'contact_email' => 'ops@oex.test',
+            'is_active' => true,
+        ]);
+
+        // 1. In transit & delayed (15h >= 10h threshold) with an OPEN exception
+        $s1 = $this->makeShipment($customer, $operator, [
+            'shipment_number' => 'CT-DASH-001',
+            'current_status' => ShipmentStatus::IN_TRANSIT,
+            'is_delayed' => true,
+            'delay_hours' => 15.00,
+            'delay_severity' => Severity::MEDIUM,
+        ]);
+
+        ShipmentException::create([
+            'shipment_id' => $s1->id,
+            'type' => ExceptionType::CUSTOMS_HOLD,
+            'severity' => Severity::MEDIUM,
+            'status' => ExceptionStatus::OPEN,
+            'description' => 'Awaiting customs clearance.',
+            'detected_at' => now()->subHours(2),
+            'created_by' => $operator->id,
+        ]);
+
+        // 2. Delivered on time
+        $this->makeShipment($customer, $operator, [
+            'shipment_number' => 'CT-DASH-002',
+            'carrier_id' => $carrierTwo->id,
+            'current_status' => ShipmentStatus::DELIVERED,
+            'is_delayed' => false,
+            'delay_hours' => 0,
+        ]);
+
+        // 3. Delivered late (4h < 10h threshold) with a RESOLVED exception
+        $s3 = $this->makeShipment($customer, $operator, [
+            'shipment_number' => 'CT-DASH-003',
+            'current_status' => ShipmentStatus::DELIVERED,
+            'is_delayed' => true,
+            'delay_hours' => 4.00,
+            'delay_severity' => Severity::LOW,
+        ]);
+
+        ShipmentException::create([
+            'shipment_id' => $s3->id,
+            'type' => ExceptionType::WEATHER_DELAY,
+            'severity' => Severity::LOW,
+            'status' => ExceptionStatus::RESOLVED,
+            'description' => 'Minor storm delay resolved.',
+            'detected_at' => now()->subDays(2),
+            'resolved_at' => now()->subDay(),
+            'created_by' => $operator->id,
+        ]);
+
+        $summary = app(DashboardService::class)->getSummary($operator);
+
+        $this->assertSame(3, $summary['stats']['total_shipments']);
+        $this->assertSame(1, $summary['stats']['in_transit_shipments']);
+        $this->assertSame(2, $summary['stats']['delivered_shipments']);
+        $this->assertSame(2, $summary['stats']['delayed_shipments']);
+        $this->assertSame(1, $summary['stats']['threshold_delayed_shipments']);
+        $this->assertSame(1, $summary['stats']['open_exceptions']);
+
+        // 2/3 delayed = 66.7%, 2/3 with exceptions = 66.7%, 1/2 delivered on time = 50.0%
+        $this->assertSame(66.7, $summary['rates']['delay_rate']);
+        $this->assertSame(66.7, $summary['rates']['exception_rate']);
+        $this->assertSame(50.0, $summary['rates']['on_time_delivery_rate']);
+
+        $this->assertContains('Test Carrier', $summary['charts']['by_carrier']['labels']);
+        $this->assertContains('Ocean Express', $summary['charts']['by_carrier']['labels']);
+
+        $this->actingAs($admin)
+            ->get(route('dashboard'))
+            ->assertOk()
+            ->assertSee('CT-DASH-001')
+            ->assertSee('CT-DASH-002')
+            ->assertSee('CT-DASH-003')
+            ->assertSee('66.7%')
+            ->assertSee('50.0%')
+            ->assertSee('1 melebihi batas 10 jam')
+            ->assertSee('Custom on-time KPI')
+            ->assertSee('shipmentsByStatusChart')
+            ->assertSee('shipmentsByCarrierChart');
+    }
+
+    public function test_customer_only_sees_own_shipments_metrics_and_exceptions_on_dashboard(): void
+    {
+        $operator = $this->makeUser(UserRole::OPERATOR, 'op@iso.test');
+        $customerA = $this->makeUser(UserRole::CUSTOMER, 'a@iso.test');
+        $customerB = $this->makeUser(UserRole::CUSTOMER, 'b@iso.test');
+
+        $carrierB = Carrier::create([
+            'name' => 'Secret Carrier B',
+            'code' => 'SCB',
+            'contact_email' => 'ops@scb.test',
+            'is_active' => true,
+        ]);
+
+        // Customer A: 1 on-time delivered shipment, 0 exceptions
+        $this->makeShipment($customerA, $operator, [
+            'shipment_number' => 'CT-CUST-A-1',
+            'current_status' => ShipmentStatus::DELIVERED,
+            'is_delayed' => false,
+            'delay_hours' => 0,
+        ]);
+
+        // Customer B: 1 delayed shipment with OPEN exception and distinct carrier
+        $shipmentB = $this->makeShipment($customerB, $operator, [
+            'shipment_number' => 'CT-CUST-B-999',
+            'carrier_id' => $carrierB->id,
+            'current_status' => ShipmentStatus::IN_TRANSIT,
+            'is_delayed' => true,
+            'delay_hours' => 30.00,
+            'delay_severity' => Severity::HIGH,
+        ]);
+
+        ShipmentException::create([
+            'shipment_id' => $shipmentB->id,
+            'type' => ExceptionType::MISROUTED,
+            'severity' => Severity::HIGH,
+            'status' => ExceptionStatus::OPEN,
+            'description' => 'Customer B private exception.',
+            'detected_at' => now()->subHour(),
+            'created_by' => $operator->id,
+        ]);
+
+        $summaryA = app(DashboardService::class)->getSummary($customerA);
+
+        $this->assertSame(1, $summaryA['stats']['total_shipments']);
+        $this->assertSame(0, $summaryA['stats']['in_transit_shipments']);
+        $this->assertSame(1, $summaryA['stats']['delivered_shipments']);
+        $this->assertSame(0, $summaryA['stats']['delayed_shipments']);
+        $this->assertSame(0, $summaryA['stats']['open_exceptions']);
+        $this->assertSame(100.0, $summaryA['rates']['on_time_delivery_rate']);
+        $this->assertNotContains('Secret Carrier B', $summaryA['charts']['by_carrier']['labels']);
+
+        $this->actingAs($customerA)
+            ->get(route('dashboard'))
+            ->assertOk()
+            ->assertSee('CT-CUST-A-1')
+            ->assertSee('100.0%')
+            ->assertDontSee('CT-CUST-B-999')
+            ->assertDontSee('Secret Carrier B')
+            ->assertDontSee('MISROUTED');
+    }
+}

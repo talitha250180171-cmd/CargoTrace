@@ -23,9 +23,18 @@
                     <a href="{{ route('dashboard') }}" class="text-sm font-medium text-slate-600 hover:text-slate-900">
                         Dashboard
                     </a>
+                    <a href="{{ route('shipments.index') }}" class="text-sm font-medium text-slate-600 hover:text-slate-900">
+                        Shipments
+                    </a>
+                    <a href="{{ route('notifications.index') }}" class="text-sm font-medium text-slate-600 hover:text-slate-900">
+                        Notifications
+                    </a>
                     @if (auth()->user()->isAdmin())
                         <a href="{{ route('admin.users.index') }}" class="text-sm font-medium text-slate-600 hover:text-slate-900">
                             Users
+                        </a>
+                        <a href="{{ route('admin.audit-logs.index') }}" class="text-sm font-medium text-slate-600 hover:text-slate-900">
+                            Audit Logs
                         </a>
                     @endif
                 @endauth

@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Api\TrackingController;
+use App\Http\Controllers\Api\ShipmentExceptionController;
 use App\Http\Controllers\Api\Admin\UserController as ApiAdminUserController;
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\CarrierController;
@@ -46,6 +47,16 @@ Route::get('/shipments/{id}/tracking', [TrackingController::class, 'index'])
 Route::post('/shipments/{id}/tracking', [TrackingController::class, 'store'])
     ->whereNumber('id');
 
+
+    // Shipment Exceptions
+    Route::get('/shipments/{shipmentId}/exceptions', [ShipmentExceptionController::class, 'index'])
+        ->whereNumber('shipmentId');
+
+    Route::post('/shipments/{shipmentId}/exceptions', [ShipmentExceptionController::class, 'store'])
+        ->whereNumber('shipmentId');
+
+    Route::patch('/exceptions/{exceptionId}', [ShipmentExceptionController::class, 'update'])
+        ->whereNumber('exceptionId');
     Route::get('/shipments', [ShipmentController::class, 'index']);
 
     Route::post('/shipments', [ShipmentController::class, 'store']);
@@ -61,7 +72,7 @@ Route::post('/shipments/{id}/tracking', [TrackingController::class, 'store'])
 
     Route::delete('/shipments/{id}', [ShipmentController::class, 'destroy'])
         ->whereNumber('id');
-        
+
     /*
     | Carriers
     */
