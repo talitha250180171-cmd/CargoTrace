@@ -31,7 +31,7 @@ class CarrierService
     {
         if ($carrier->shipments()->exists()) {
             throw ValidationException::withMessages([
-                'carrier' => 'Carrier tidak dapat dihapus karena masih digunakan oleh shipment.',
+                'carrier' => 'The carrier cannot be deleted because it is still used by shipments.',
             ]);
         }
 

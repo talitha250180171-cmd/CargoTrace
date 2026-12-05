@@ -41,7 +41,7 @@ class LocationController extends Controller
 
         return redirect()
             ->route('locations.index')
-            ->with('success', 'Location berhasil ditambahkan.');
+            ->with('success', 'Location added successfully.');
     }
 
     public function edit(Location $location)
@@ -59,7 +59,7 @@ class LocationController extends Controller
 
         return redirect()
             ->route('locations.index')
-            ->with('success', 'Location berhasil diperbarui.');
+            ->with('success', 'Location updated successfully.');
     }
 
     public function destroy(Location $location)
@@ -70,6 +70,6 @@ class LocationController extends Controller
 
         return redirect()
             ->route('locations.index')
-            ->with('success', 'Location berhasil dihapus.');
+            ->with('success', 'Location deleted successfully.');
     }
 }

@@ -22,4 +22,15 @@ return Application::configure(basePath: dirname(__DIR__))
         $exceptions->shouldRenderJsonWhen(
             fn (Request $request) => $request->is('api/*') || $request->expectsJson(),
         );
+
+        // Business-rule violations (e.g. an invalid status transition)
+        // are client errors, so the API answers 422 instead of 500.
+        $exceptions->render(function (\DomainException $e, Request $request) {
+            if ($request->is('api/*') || $request->expectsJson()) {
+                return response()->json([
+                    'message' => $e->getMessage(),
+                    'errors' => ['business_rule' => [$e->getMessage()]],
+                ], 422);
+            }
+        });
     })->create();

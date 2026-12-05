@@ -50,7 +50,7 @@ class ShipmentExceptionController extends Controller
 
         return redirect()
             ->route('shipments.exceptions.index', $shipment->id)
-            ->with('success', 'Shipment exception berhasil dicatat.');
+            ->with('success', 'Shipment exception recorded successfully.');
     }
 
     public function update(
@@ -71,6 +71,6 @@ class ShipmentExceptionController extends Controller
 
         return redirect()
             ->route('shipments.exceptions.index', $exception->shipment_id)
-            ->with('success', 'Status exception berhasil diperbarui.');
+            ->with('success', 'Exception status updated successfully.');
     }
 }

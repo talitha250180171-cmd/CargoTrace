@@ -38,7 +38,7 @@ class TrackingService
             // Historical events must not precede the latest event.
             if ($lastEvent && $occurredAt->lt($lastEvent->occurred_at)) {
                 throw ValidationException::withMessages([
-                    'occurred_at' => 'Waktu event tidak boleh lebih awal dari tracking event sebelumnya.',
+                    'occurred_at' => 'The event time cannot be earlier than the previous tracking event.',
                 ]);
             }
 
@@ -49,7 +49,7 @@ class TrackingService
 
             if ($occurredAt->gt(now()->addMinutes($futureTolerance))) {
                 throw ValidationException::withMessages([
-                    'occurred_at' => 'Waktu event tidak boleh terlalu jauh di masa depan.',
+                    'occurred_at' => 'The event time cannot be too far in the future.',
                 ]);
             }
 
@@ -65,7 +65,7 @@ class TrackingService
                     ! $currentStatus->canTransitionTo($newStatus)
                 ) {
                     throw ValidationException::withMessages([
-                        'status' => 'Perubahan status shipment tidak diizinkan.',
+                        'status' => 'This shipment status change is not allowed.',
                     ]);
                 }
             }

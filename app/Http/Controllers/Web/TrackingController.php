@@ -33,6 +33,6 @@ class TrackingController extends Controller
 
         return redirect()
             ->route('shipments.show', $shipment->id)
-            ->with('success', 'Tracking event berhasil ditambahkan.');
+            ->with('success', 'Tracking event added successfully.');
     }
 }

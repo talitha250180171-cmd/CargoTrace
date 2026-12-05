@@ -162,7 +162,7 @@ class ShipmentService
             || $shipment->exceptions()->exists()
         ) {
             throw ValidationException::withMessages([
-                'shipment' => 'Shipment tidak dapat dihapus karena sudah memiliki riwayat tracking atau exception.',
+                'shipment' => 'The shipment cannot be deleted because it already has tracking history or exceptions.',
             ]);
         }
 

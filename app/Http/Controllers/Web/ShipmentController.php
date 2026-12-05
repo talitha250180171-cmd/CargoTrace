@@ -67,7 +67,7 @@ class ShipmentController extends Controller
 
         return redirect()
             ->route('shipments.show', $shipment->id)
-            ->with('success', 'Shipment berhasil dibuat.');
+            ->with('success', 'Shipment created successfully.');
     }
 
     public function show(Request $request, int $id)
@@ -107,7 +107,7 @@ class ShipmentController extends Controller
 
         return redirect()
             ->route('shipments.show', $shipment->id)
-            ->with('success', 'Shipment berhasil diperbarui.');
+            ->with('success', 'Shipment updated successfully.');
     }
 
     public function destroy(Request $request, int $id)
@@ -120,6 +120,6 @@ class ShipmentController extends Controller
 
         return redirect()
             ->route('shipments.index')
-            ->with('success', 'Shipment berhasil dihapus.');
+            ->with('success', 'Shipment deleted successfully.');
     }
 }

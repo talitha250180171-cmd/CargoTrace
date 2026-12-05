@@ -39,7 +39,7 @@ class LocationService
 
         if ($isUsedByShipment || $isUsedByTracking) {
             throw ValidationException::withMessages([
-                'location' => 'Location tidak dapat dihapus karena masih digunakan oleh shipment atau tracking event.',
+                'location' => 'The location cannot be deleted because it is still used by shipments or tracking events.',
             ]);
         }
 

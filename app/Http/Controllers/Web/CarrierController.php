@@ -41,7 +41,7 @@ class CarrierController extends Controller
 
         return redirect()
             ->route('carriers.index')
-            ->with('success', 'Carrier berhasil ditambahkan.');
+            ->with('success', 'Carrier added successfully.');
     }
 
     public function edit(Carrier $carrier)
@@ -59,7 +59,7 @@ class CarrierController extends Controller
 
         return redirect()
             ->route('carriers.index')
-            ->with('success', 'Carrier berhasil diperbarui.');
+            ->with('success', 'Carrier updated successfully.');
     }
 
     public function destroy(Carrier $carrier)
@@ -70,6 +70,6 @@ class CarrierController extends Controller
 
         return redirect()
             ->route('carriers.index')
-            ->with('success', 'Carrier berhasil dihapus.');
+            ->with('success', 'Carrier deleted successfully.');
     }
 }

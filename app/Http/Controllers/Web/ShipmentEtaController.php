@@ -29,7 +29,7 @@ class ShipmentEtaController extends Controller
 
         if ($shipment->current_status->isTerminal()) {
             return back()->withErrors([
-                'estimated_arrival' => 'Shipment sudah berstatus terminal, estimasi tidak dapat diubah.',
+                'estimated_arrival' => 'The shipment has a terminal status, so its estimate can no longer be changed.',
             ]);
         }
 
