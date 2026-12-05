@@ -1,0 +1,789 @@
+﻿===== CARGOTRACE EXCEPTION CONTEXT =====
+
+
+===== FILE: app/Services/ExceptionService.php =====
+<?php
+
+namespace App\Services;
+
+use App\Enums\ExceptionStatus;
+use App\Enums\ExceptionType;
+use App\Enums\Severity;
+use App\Models\Shipment;
+use App\Models\ShipmentException;
+use App\Models\User;
+use DomainException;
+use Illuminate\Support\Facades\DB;
+
+class ExceptionService
+{
+    /**
+     * Record a new operational exception in OPEN status.
+     *
+     * @param  array{type: ExceptionType|string, severity: Severity|string, description: string, detected_at?: mixed}  $data
+     */
+    public function createException(Shipment $shipment, User $actor, array $data): ShipmentException
+    {
+        return DB::transaction(function () use ($shipment, $actor, $data): ShipmentException {
+            $type = $data['type'] instanceof ExceptionType
+                ? $data['type']
+                : ExceptionType::from((string) $data['type']);
+
+            $severity = $data['severity'] instanceof Severity
+                ? $data['severity']
+                : Severity::from((string) $data['severity']);
+
+            return ShipmentException::create([
+                'shipment_id' => $shipment->id,
+                'type' => $type,
+                'severity' => $severity,
+                'status' => ExceptionStatus::OPEN,
+                'description' => $data['description'],
+                'detected_at' => $data['detected_at'] ?? now(),
+                'created_by' => $actor->id,
+            ]);
+        });
+    }
+
+    /**
+     * Controlled status lifecycle transition: OPEN -> INVESTIGATING -> RESOLVED.
+     */
+    public function transitionStatus(ShipmentException $exception, ExceptionStatus $targetStatus): ShipmentException
+    {
+        return DB::transaction(function () use ($exception, $targetStatus): ShipmentException {
+            $currentStatus = $exception->status;
+
+            if (! $currentStatus instanceof ExceptionStatus) {
+                $currentStatus = ExceptionStatus::from((string) $currentStatus);
+            }
+
+            if (! $currentStatus->canTransitionTo($targetStatus)) {
+                throw new DomainException(
+                    "Cannot transition exception #{$exception->id} from {$currentStatus->value} to {$targetStatus->value}."
+                );
+            }
+
+            $exception->status = $targetStatus;
+
+            if ($targetStatus === ExceptionStatus::RESOLVED && $exception->resolved_at === null) {
+                $exception->resolved_at = now();
+            }
+
+            $exception->save();
+
+            return $exception->refresh();
+        });
+    }
+}
+
+
+===== FILE: app/Models/ShipmentException.php =====
+<?php
+
+namespace App\Models;
+
+use App\Enums\ExceptionStatus;
+use App\Enums\ExceptionType;
+use App\Enums\Severity;
+use DomainException;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+
+class ShipmentException extends Model
+{
+    use HasFactory;
+
+    /**
+     * Historical fields that must never be altered after an exception is recorded.
+     *
+     * @var list<string>
+     */
+    private const IMMUTABLE_HISTORICAL_FIELDS = [
+        'shipment_id',
+        'type',
+        'severity',
+        'description',
+        'detected_at',
+        'created_by',
+    ];
+
+    protected static function booted(): void
+    {
+        static::updating(function (self $exception): void {
+            foreach (self::IMMUTABLE_HISTORICAL_FIELDS as $field) {
+                if ($exception->isDirty($field)) {
+                    throw new DomainException("Historical exception field [{$field}] cannot be modified after creation.");
+                }
+            }
+
+            if ($exception->isDirty('status')) {
+                $originalRaw = $exception->getRawOriginal('status');
+                $originalStatus = $originalRaw instanceof ExceptionStatus
+                    ? $originalRaw
+                    : ExceptionStatus::from((string) $originalRaw);
+
+                $newStatus = $exception->status instanceof ExceptionStatus
+                    ? $exception->status
+                    : ExceptionStatus::from((string) $exception->status);
+
+                if (! $originalStatus->canTransitionTo($newStatus)) {
+                    throw new DomainException(
+                        "Invalid exception status transition from {$originalStatus->value} to {$newStatus->value}."
+                    );
+                }
+            }
+
+            if ($exception->isDirty('resolved_at') && $exception->getRawOriginal('resolved_at') !== null) {
+                throw new DomainException('Historical exception resolved_at timestamp cannot be modified once set.');
+            }
+        });
+
+        static::deleting(function (): void {
+            throw new DomainException('Shipment exceptions are historical records and cannot be deleted.');
+        });
+    }
+
+    /**
+     * @var list<string>
+     */
+    protected $fillable = [
+        'shipment_id',
+        'type',
+        'severity',
+        'status',
+        'description',
+        'detected_at',
+        'resolved_at',
+        'created_by',
+    ];
+
+    /**
+     * @return array<string, string>
+     */
+    protected function casts(): array
+    {
+        return [
+            'type' => ExceptionType::class,
+            'severity' => Severity::class,
+            'status' => ExceptionStatus::class,
+            'detected_at' => 'datetime',
+            'resolved_at' => 'datetime',
+        ];
+    }
+
+    public function shipment(): BelongsTo
+    {
+        return $this->belongsTo(Shipment::class);
+    }
+
+    public function creator(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'created_by');
+    }
+}
+
+
+===== FILE: app/Models/Notification.php =====
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+
+class Notification extends Model
+{
+    use HasFactory;
+
+    /**
+     * @var list<string>
+     */
+    protected $fillable = [
+        'user_id',
+        'shipment_id',
+        'type',
+        'message',
+        'read_at',
+    ];
+
+    /**
+     * @return array<string, string>
+     */
+    protected function casts(): array
+    {
+        return [
+            'read_at' => 'datetime',
+        ];
+    }
+
+    public function user(): BelongsTo
+    {
+        return $this->belongsTo(User::class);
+    }
+
+    public function shipment(): BelongsTo
+    {
+        return $this->belongsTo(Shipment::class);
+    }
+}
+
+
+===== FILE: app/Models/AuditLog.php =====
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+
+class AuditLog extends Model
+{
+    use HasFactory;
+
+    public const UPDATED_AT = null;
+
+    /**
+     * @var list<string>
+     */
+    protected $fillable = [
+        'user_id',
+        'action',
+        'entity_type',
+        'entity_id',
+        'old_values',
+        'new_values',
+        'ip_address',
+        'created_at',
+    ];
+
+    /**
+     * @return array<string, string>
+     */
+    protected function casts(): array
+    {
+        return [
+            'old_values' => 'array',
+            'new_values' => 'array',
+            'created_at' => 'datetime',
+        ];
+    }
+
+    public function user(): BelongsTo
+    {
+        return $this->belongsTo(User::class);
+    }
+}
+
+
+===== FILE: app/Models/Shipment.php =====
+<?php
+
+namespace App\Models;
+
+use App\Enums\Severity;
+use App\Enums\ShipmentStatus;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+
+class Shipment extends Model
+{
+    use HasFactory;
+
+    /**
+     * @var list<string>
+     */
+    protected $fillable = [
+        'shipment_number',
+        'customer_id',
+        'carrier_id',
+        'origin_id',
+        'destination_id',
+        'cargo_type',
+        'weight_kg',
+        'volume_cbm',
+        'expected_departure',
+        'expected_arrival',
+        'estimated_arrival',
+        'actual_arrival',
+        'current_status',
+        'is_delayed',
+        'delay_hours',
+        'delay_severity',
+        'created_by',
+    ];
+
+    /**
+     * @return array<string, string>
+     */
+    protected function casts(): array
+    {
+        return [
+            'weight_kg' => 'decimal:2',
+            'volume_cbm' => 'decimal:2',
+            'expected_departure' => 'datetime',
+            'expected_arrival' => 'datetime',
+            'estimated_arrival' => 'datetime',
+            'actual_arrival' => 'datetime',
+            'current_status' => ShipmentStatus::class,
+            'is_delayed' => 'boolean',
+            'delay_hours' => 'decimal:2',
+            'delay_severity' => Severity::class,
+        ];
+    }
+
+    public function customer(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'customer_id');
+    }
+
+    public function creator(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'created_by');
+    }
+
+    public function carrier(): BelongsTo
+    {
+        return $this->belongsTo(Carrier::class);
+    }
+
+    public function origin(): BelongsTo
+    {
+        return $this->belongsTo(Location::class, 'origin_id');
+    }
+
+    public function destination(): BelongsTo
+    {
+        return $this->belongsTo(Location::class, 'destination_id');
+    }
+
+    public function items(): HasMany
+    {
+        return $this->hasMany(ShipmentItem::class);
+    }
+
+    public function trackingEvents(): HasMany
+    {
+        return $this->hasMany(TrackingEvent::class)
+            ->orderBy('occurred_at')
+            ->orderBy('id');
+    }
+
+    public function exceptions(): HasMany
+    {
+        return $this->hasMany(ShipmentException::class);
+    }
+
+    public function notifications(): HasMany
+    {
+        return $this->hasMany(Notification::class);
+    }
+
+    /**
+     * Restrict shipment queries so customers only ever see their own shipments.
+     */
+    public function scopeVisibleTo(Builder $query, User $user): Builder
+    {
+        if ($user->isAdmin() || $user->isOperator()) {
+            return $query;
+        }
+
+        return $query->where('customer_id', $user->id);
+    }
+}
+
+
+===== FILE: app/Models/User.php =====
+<?php
+
+namespace App\Models;
+
+use App\Enums\UserRole;
+use Database\Factories\UserFactory;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Foundation\Auth\User as Authenticatable;
+use Illuminate\Notifications\Notifiable;
+use Laravel\Sanctum\HasApiTokens;
+
+class User extends Authenticatable
+{
+    /** @use HasFactory<UserFactory> */
+    use HasApiTokens, HasFactory, Notifiable;
+
+    /**
+     * The attributes that are mass assignable.
+     * Note: Public registration must always force role = UserRole::CUSTOMER.
+     *
+     * @var list<string>
+     */
+    protected $fillable = [
+        'name',
+        'email',
+        'password',
+        'role',
+    ];
+
+    /**
+     * The attributes that should be hidden for serialization.
+     *
+     * @var list<string>
+     */
+    protected $hidden = [
+        'password',
+        'remember_token',
+    ];
+
+    /**
+     * Get the attributes that should be cast.
+     *
+     * @return array<string, string>
+     */
+    protected function casts(): array
+    {
+        return [
+            'email_verified_at' => 'datetime',
+            'password' => 'hashed',
+            'role' => UserRole::class,
+        ];
+    }
+
+    public function shipments(): HasMany
+    {
+        return $this->hasMany(Shipment::class, 'customer_id');
+    }
+
+    public function createdShipments(): HasMany
+    {
+        return $this->hasMany(Shipment::class, 'created_by');
+    }
+
+    public function trackingEvents(): HasMany
+    {
+        return $this->hasMany(TrackingEvent::class, 'created_by');
+    }
+
+    public function createdExceptions(): HasMany
+    {
+        return $this->hasMany(ShipmentException::class, 'created_by');
+    }
+
+    public function notifications(): HasMany
+    {
+        return $this->hasMany(Notification::class);
+    }
+
+    public function auditLogs(): HasMany
+    {
+        return $this->hasMany(AuditLog::class);
+    }
+
+    public function hasRole(UserRole|string ...$roles): bool
+    {
+        if (! $this->role instanceof UserRole) {
+            return false;
+        }
+
+        foreach ($roles as $role) {
+            $expected = $role instanceof UserRole ? $role->value : $role;
+            if ($this->role->value === $expected) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    public function isAdmin(): bool
+    {
+        return $this->hasRole(UserRole::ADMIN);
+    }
+
+    public function isOperator(): bool
+    {
+        return $this->hasRole(UserRole::OPERATOR);
+    }
+
+    public function isCustomer(): bool
+    {
+        return $this->hasRole(UserRole::CUSTOMER);
+    }
+}
+
+
+===== FILE: app/Policies/ShipmentExceptionPolicy.php =====
+<?php
+
+namespace App\Policies;
+
+use App\Models\ShipmentException;
+use App\Models\User;
+
+class ShipmentExceptionPolicy
+{
+    public function viewAny(User $user): bool
+    {
+        return $user->isAdmin() || $user->isOperator() || $user->isCustomer();
+    }
+
+    public function view(User $user, ShipmentException $shipmentException): bool
+    {
+        if ($user->isAdmin() || $user->isOperator()) {
+            return true;
+        }
+
+        return $user->isCustomer()
+            && (int) $shipmentException->shipment?->customer_id === (int) $user->id;
+    }
+
+    public function create(User $user): bool
+    {
+        return $user->isAdmin() || $user->isOperator();
+    }
+
+    public function update(User $user, ShipmentException $shipmentException): bool
+    {
+        return $user->isAdmin() || $user->isOperator();
+    }
+
+    /**
+     * Shipment exceptions are historical records and must never be deleted.
+     */
+    public function delete(User $user, ShipmentException $shipmentException): bool
+    {
+        return false;
+    }
+}
+
+
+===== FILE: routes/web.php =====
+<?php
+
+use App\Http\Controllers\Web\ShipmentEtaController;
+use App\Http\Controllers\Web\TrackingController;
+use App\Http\Controllers\Web\Admin\UserController as AdminUserController;
+use App\Http\Controllers\Web\AuthController;
+use App\Http\Controllers\Web\CarrierController;
+use App\Http\Controllers\Web\LocationController;
+use App\Http\Controllers\Web\ShipmentController;
+use Illuminate\Support\Facades\Route;
+
+Route::get('/', function () {
+    return view('welcome');
+})->name('home');
+
+Route::middleware('guest')->group(function () {
+    Route::get('/login', [AuthController::class, 'showLoginForm'])->name('login');
+    Route::post('/login', [AuthController::class, 'login'])->middleware('throttle:login');
+    Route::get('/register', [AuthController::class, 'showRegisterForm'])->name('register');
+    Route::post('/register', [AuthController::class, 'register']);
+});
+
+Route::middleware('auth')->group(function () {
+    Route::post('/logout', [AuthController::class, 'logout'])->name('logout');
+    Route::get('/dashboard', [AuthController::class, 'dashboard'])->name('dashboard');
+
+    // Shipments
+
+    Route::post('/shipments/{id}/tracking', [TrackingController::class, 'store'])
+    ->whereNumber('id')
+    ->name('shipments.tracking.store');
+
+    Route::patch('/shipments/{id}/eta', [ShipmentEtaController::class, 'update'])
+    ->whereNumber('id')
+    ->name('shipments.eta.update');
+
+    Route::get('/shipments', [ShipmentController::class, 'index'])->name('shipments.index');
+    Route::get('/shipments/create', [ShipmentController::class, 'create'])->name('shipments.create');
+    Route::post('/shipments', [ShipmentController::class, 'store'])->name('shipments.store');
+    Route::get('/shipments/{id}/edit', [ShipmentController::class, 'edit'])->whereNumber('id')->name('shipments.edit');
+    Route::get('/shipments/{id}', [ShipmentController::class, 'show'])->whereNumber('id')->name('shipments.show');
+    Route::put('/shipments/{id}', [ShipmentController::class, 'update'])->whereNumber('id')->name('shipments.update');
+    Route::delete('/shipments/{id}', [ShipmentController::class, 'destroy'])->whereNumber('id')->name('shipments.destroy');
+
+    // Carrier and location listing (admin and operator)
+    Route::get('/carriers', [CarrierController::class, 'index'])->name('carriers.index');
+    Route::get('/locations', [LocationController::class, 'index'])->name('locations.index');
+
+    // Admin-only management
+    Route::middleware('role:admin')->prefix('admin')->name('admin.')->group(function () {
+        Route::get('/users', [AdminUserController::class, 'index'])->name('users.index');
+
+        Route::get('/carriers/create', [CarrierController::class, 'create'])->name('carriers.create');
+        Route::post('/carriers', [CarrierController::class, 'store'])->name('carriers.store');
+        Route::get('/carriers/{carrier}/edit', [CarrierController::class, 'edit'])->name('carriers.edit');
+        Route::put('/carriers/{carrier}', [CarrierController::class, 'update'])->name('carriers.update');
+        Route::delete('/carriers/{carrier}', [CarrierController::class, 'destroy'])->name('carriers.destroy');
+
+        Route::get('/locations/create', [LocationController::class, 'create'])->name('locations.create');
+        Route::post('/locations', [LocationController::class, 'store'])->name('locations.store');
+        Route::get('/locations/{location}/edit', [LocationController::class, 'edit'])->name('locations.edit');
+        Route::put('/locations/{location}', [LocationController::class, 'update'])->name('locations.update');
+        Route::delete('/locations/{location}', [LocationController::class, 'destroy'])->name('locations.destroy');
+    });
+});
+
+===== FILE: routes/api.php =====
+<?php
+
+use App\Http\Controllers\Api\TrackingController;
+use App\Http\Controllers\Api\Admin\UserController as ApiAdminUserController;
+use App\Http\Controllers\Api\AuthController;
+use App\Http\Controllers\Api\CarrierController;
+use App\Http\Controllers\Api\LocationController;
+use App\Http\Controllers\Api\ShipmentController;
+use Illuminate\Support\Facades\Route;
+
+/*
+|--------------------------------------------------------------------------
+| Public Authentication Routes
+|--------------------------------------------------------------------------
+*/
+
+Route::post('/register', [AuthController::class, 'register']);
+
+Route::post('/login', [AuthController::class, 'login'])
+    ->middleware('throttle:login');
+
+/*
+|--------------------------------------------------------------------------
+| Authenticated Routes
+|--------------------------------------------------------------------------
+*/
+
+Route::middleware('auth:sanctum')->group(function () {
+
+    /*
+    | Authentication
+    */
+
+    Route::post('/logout', [AuthController::class, 'logout']);
+
+    Route::get('/user', [AuthController::class, 'user']);
+
+    /*
+    | Shipments
+    */
+
+    // Tracking
+Route::get('/shipments/{id}/tracking', [TrackingController::class, 'index'])
+    ->whereNumber('id');
+
+Route::post('/shipments/{id}/tracking', [TrackingController::class, 'store'])
+    ->whereNumber('id');
+
+    Route::get('/shipments', [ShipmentController::class, 'index']);
+
+    Route::post('/shipments', [ShipmentController::class, 'store']);
+
+    Route::get('/shipments/{id}', [ShipmentController::class, 'show'])
+        ->whereNumber('id');
+
+    Route::put('/shipments/{id}', [ShipmentController::class, 'update'])
+        ->whereNumber('id');
+
+    Route::patch('/shipments/{id}', [ShipmentController::class, 'update'])
+        ->whereNumber('id');
+
+    Route::delete('/shipments/{id}', [ShipmentController::class, 'destroy'])
+        ->whereNumber('id');
+        
+    /*
+    | Carriers
+    */
+
+    Route::get('/carriers', [CarrierController::class, 'index']);
+
+    Route::post('/carriers', [CarrierController::class, 'store']);
+
+    /*
+    | Locations
+    */
+
+    Route::get('/locations', [LocationController::class, 'index']);
+
+    Route::post('/locations', [LocationController::class, 'store']);
+
+    /*
+    | Admin
+    */
+
+    Route::middleware('role:admin')
+        ->prefix('admin')
+        ->group(function () {
+
+            Route::get('/users', [
+                ApiAdminUserController::class,
+                'index',
+            ]);
+
+        });
+
+});
+
+
+===== FILE: app/Enums/ExceptionStatus.php =====
+<?php
+
+namespace App\Enums;
+
+enum ExceptionStatus: string
+{
+    case OPEN = 'OPEN';
+    case INVESTIGATING = 'INVESTIGATING';
+    case RESOLVED = 'RESOLVED';
+
+    /**
+     * Allowed exception lifecycle transitions: OPEN -> INVESTIGATING -> RESOLVED.
+     *
+     * @return list<self>
+     */
+    public function allowedTransitions(): array
+    {
+        return match ($this) {
+            self::OPEN => [self::INVESTIGATING, self::RESOLVED],
+            self::INVESTIGATING => [self::RESOLVED],
+            self::RESOLVED => [],
+        };
+    }
+
+    public function canTransitionTo(self $target): bool
+    {
+        return in_array($target, $this->allowedTransitions(), true);
+    }
+}
+
+
+===== FILE: app/Enums/ExceptionType.php =====
+<?php
+
+namespace App\Enums;
+
+enum ExceptionType: string
+{
+    case CUSTOMS_HOLD = 'CUSTOMS_HOLD';
+    case WEATHER_DELAY = 'WEATHER_DELAY';
+    case PORT_CONGESTION = 'PORT_CONGESTION';
+    case DAMAGED = 'DAMAGED';
+    case MISROUTED = 'MISROUTED';
+    case DOCUMENTATION_ISSUE = 'DOCUMENTATION_ISSUE';
+}
+
+
+===== FILE: app/Enums/Severity.php =====
+<?php
+
+namespace App\Enums;
+
+enum Severity: string
+{
+    case LOW = 'LOW';
+    case MEDIUM = 'MEDIUM';
+    case HIGH = 'HIGH';
+}
+

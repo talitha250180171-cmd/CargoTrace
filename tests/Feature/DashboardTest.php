@@ -8,7 +8,9 @@ use App\Enums\Severity;
 use App\Enums\ShipmentStatus;
 use App\Enums\UserRole;
 use App\Models\Carrier;
+use App\Models\Location;
 use App\Models\ShipmentException;
+use App\Models\TrackingEvent;
 use App\Services\DashboardService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\Concerns\CreatesCargoData;
@@ -200,5 +202,64 @@ class DashboardTest extends TestCase
             ->assertDontSee('CT-CUST-B-999')
             ->assertDontSee('Secret Carrier B')
             ->assertDontSee('MISROUTED');
+    }
+
+    public function test_dashboard_and_shipment_detail_render_real_map_coordinates_respecting_visibility(): void
+    {
+        $operator = $this->makeUser(UserRole::OPERATOR, 'op@map.test');
+        $customerA = $this->makeUser(UserRole::CUSTOMER, 'cust-a@map.test');
+        $customerB = $this->makeUser(UserRole::CUSTOMER, 'cust-b@map.test');
+
+        $checkpointHub = Location::create([
+            'name' => 'Port Klang Hub',
+            'city' => 'Klang',
+            'country' => 'Malaysia',
+            'latitude' => 3.0005000,
+            'longitude' => 101.3910000,
+        ]);
+
+        $shipmentA = $this->makeShipment($customerA, $operator, [
+            'shipment_number' => 'CT-MAP-A1',
+            'current_status' => ShipmentStatus::IN_TRANSIT,
+        ]);
+
+        TrackingEvent::create([
+            'shipment_id' => $shipmentA->id,
+            'event_type' => 'ARRIVED_PORT',
+            'status' => ShipmentStatus::IN_TRANSIT,
+            'location_id' => $checkpointHub->id,
+            'description' => 'Arrived at transit hub',
+            'occurred_at' => now()->subHours(2),
+            'is_exception' => false,
+            'created_by' => $operator->id,
+        ]);
+
+        $this->makeShipment($customerB, $operator, [
+            'shipment_number' => 'CT-MAP-B2',
+            'current_status' => ShipmentStatus::BOOKED,
+        ]);
+
+        $operatorSummary = app(DashboardService::class)->getSummary($operator);
+        $this->assertCount(2, $operatorSummary['map_shipments']);
+
+        $customerASummary = app(DashboardService::class)->getSummary($customerA);
+        $this->assertCount(1, $customerASummary['map_shipments']);
+        $this->assertSame('CT-MAP-A1', $customerASummary['map_shipments'][0]['shipment_number']);
+        $this->assertEqualsWithDelta(3.0005, $customerASummary['map_shipments'][0]['latest_point']['lat'], 0.0001);
+        $this->assertSame('Port Klang Hub', $customerASummary['map_shipments'][0]['latest_point']['location_name']);
+
+        $this->actingAs($customerA)
+            ->get(route('dashboard'))
+            ->assertOk()
+            ->assertSee('logisticsOverviewMap')
+            ->assertSee('CT-MAP-A1')
+            ->assertDontSee('CT-MAP-B2');
+
+        $this->actingAs($customerA)
+            ->get(route('shipments.show', $shipmentA->id))
+            ->assertOk()
+            ->assertSee('shipmentTrackingMap')
+            ->assertSee('Port Klang Hub')
+            ->assertSee('3.0005');
     }
 }

@@ -1,37 +1,42 @@
 @extends('layouts.cargotrace')
 
-@section('title', 'Notifications - CargoTrace')
+@section('title', 'Notifications')
 
 @section('content')
 <div class="flex flex-wrap items-center justify-between gap-4 mb-6">
     <div>
-        <h1 class="text-2xl font-bold">Notifications</h1>
-        <p class="text-slate-500">Notifikasi akun Anda ({{ $unreadCount }} belum dibaca).</p>
+        <h1 class="text-2xl font-bold tracking-tight text-slate-900">Notifications</h1>
+        <p class="text-sm text-slate-500 mt-0.5">
+            Notifikasi akun Anda
+            <span class="ml-1 inline-flex items-center rounded-full bg-purple-50 px-2.5 py-0.5 text-xs font-semibold text-purple-700 ring-1 ring-purple-200/70">
+                {{ $unreadCount }} belum dibaca
+            </span>
+        </p>
     </div>
 </div>
 
-<div class="bg-white rounded shadow-sm divide-y">
+<div class="bg-white rounded-2xl border border-purple-100 shadow-sm divide-y divide-slate-100 overflow-hidden">
     @forelse($notifications as $notification)
-        <div class="p-5 flex flex-wrap items-start justify-between gap-4 {{ $notification->read_at ? 'bg-white' : 'bg-blue-50/40' }}">
-            <div class="space-y-1">
+        <div class="p-5 flex flex-wrap items-start justify-between gap-4 {{ $notification->read_at ? 'bg-white' : 'bg-purple-50/45 border-l-4 border-l-[#D8B765]' }}">
+            <div class="space-y-1.5">
                 <div class="flex flex-wrap items-center gap-2">
-                    <span class="text-xs font-semibold px-2.5 py-0.5 rounded bg-slate-100 text-slate-700">
+                    <span class="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-700">
                         {{ $notification->type }}
                     </span>
 
                     @if($notification->read_at)
-                        <span class="text-xs font-medium px-2.5 py-0.5 rounded bg-green-100 text-green-800">
+                        <span class="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200/70">
                             Read
                         </span>
                     @else
-                        <span class="text-xs font-semibold px-2.5 py-0.5 rounded bg-amber-100 text-amber-800">
+                        <span class="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-amber-50 text-amber-700 ring-1 ring-amber-200/70">
                             Unread
                         </span>
                     @endif
 
                     @if($notification->shipment)
                         <a href="{{ route('shipments.show', $notification->shipment->id) }}"
-                           class="text-xs font-medium text-blue-600 hover:underline">
+                           class="text-xs font-semibold text-purple-700 hover:text-purple-800 hover:underline">
                             {{ $notification->shipment->shipment_number }}
                         </a>
                     @endif
@@ -52,14 +57,14 @@
                     @csrf
                     @method('PATCH')
                     <button type="submit"
-                            class="bg-slate-800 text-white text-xs font-medium px-3 py-2 rounded hover:bg-slate-700">
+                            class="rounded-xl bg-purple-700 px-3.5 py-2 text-xs font-semibold text-white hover:bg-purple-800 shadow-2xs transition-colors">
                         Tandai Dibaca
                     </button>
                 </form>
             @endif
         </div>
     @empty
-        <div class="p-6 text-center text-slate-500">
+        <div class="p-10 text-center text-sm text-slate-500">
             Belum ada notifikasi.
         </div>
     @endforelse

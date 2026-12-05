@@ -1,43 +1,53 @@
-@extends('layouts.app')
+@extends('layouts.cargotrace')
 
-@section('title', 'Users - CargoTrace Admin')
+@section('title', 'Users - Admin')
 
 @section('content')
-<div class="bg-white rounded-xl border border-slate-200 shadow-sm p-6">
-    <div class="flex items-center justify-between mb-4">
-        <h1 class="text-xl font-semibold text-slate-900">User Management</h1>
-        <span class="text-xs font-medium text-slate-500">Admin Access Only</span>
+<div class="flex flex-wrap items-center justify-between gap-4 mb-6">
+    <div>
+        <h1 class="text-2xl font-bold tracking-tight text-slate-900">User Management</h1>
+        <p class="text-sm text-slate-500 mt-0.5">Daftar seluruh pengguna terdaftar beserta hak aksesnya.</p>
     </div>
 
+    <span class="inline-flex items-center rounded-full bg-[#241447] px-3 py-1 text-xs font-semibold text-[#E7CA7E]">
+        Admin Access Only
+    </span>
+</div>
+
+<div class="bg-white rounded-2xl border border-purple-100 shadow-sm overflow-hidden">
     <div class="overflow-x-auto">
-        <table class="min-w-full divide-y divide-slate-200 text-sm">
-            <thead class="bg-slate-50">
+        <table class="w-full text-sm text-left">
+            <thead class="bg-[#F9F7FD] border-b border-purple-100 text-xs font-bold uppercase tracking-wider text-slate-500">
                 <tr>
-                    <th class="px-4 py-2 text-left font-medium text-slate-600">ID</th>
-                    <th class="px-4 py-2 text-left font-medium text-slate-600">Name</th>
-                    <th class="px-4 py-2 text-left font-medium text-slate-600">Email</th>
-                    <th class="px-4 py-2 text-left font-medium text-slate-600">Role</th>
+                    <th class="px-5 py-3.5">ID</th>
+                    <th class="px-5 py-3.5">Name</th>
+                    <th class="px-5 py-3.5">Email</th>
+                    <th class="px-5 py-3.5">Role</th>
                 </tr>
             </thead>
             <tbody class="divide-y divide-slate-100">
                 @forelse ($users as $account)
-                    <tr>
-                        <td class="px-4 py-2 text-slate-700">{{ $account->id }}</td>
-                        <td class="px-4 py-2 font-medium text-slate-900">{{ $account->name }}</td>
-                        <td class="px-4 py-2 text-slate-600">{{ $account->email }}</td>
-                        <td class="px-4 py-2 text-slate-700">{{ $account->role->label() }}</td>
+                    <tr class="hover:bg-purple-50/30 transition-colors">
+                        <td class="px-5 py-3.5 text-slate-500 font-mono text-xs">#{{ $account->id }}</td>
+                        <td class="px-5 py-3.5 font-semibold text-slate-900">{{ $account->name }}</td>
+                        <td class="px-5 py-3.5 text-slate-600">{{ $account->email }}</td>
+                        <td class="px-5 py-3.5">
+                            <span class="inline-flex items-center rounded-full bg-purple-50 px-2.5 py-0.5 text-xs font-semibold text-purple-700 ring-1 ring-purple-200/70">
+                                {{ $account->role->label() }}
+                            </span>
+                        </td>
                     </tr>
                 @empty
                     <tr>
-                        <td colspan="4" class="px-4 py-6 text-center text-slate-500">No users found.</td>
+                        <td colspan="4" class="px-5 py-10 text-center text-slate-500">No users found.</td>
                     </tr>
                 @endforelse
             </tbody>
         </table>
     </div>
+</div>
 
-    <div class="mt-4">
-        {{ $users->links() }}
-    </div>
+<div class="mt-5">
+    {{ $users->links() }}
 </div>
 @endsection

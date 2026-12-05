@@ -92,7 +92,12 @@ class DashboardService
         }
 
         $recentShipments = (clone $baseShipments)
-            ->with(['customer:id,name', 'carrier:id,name', 'origin:id,name,city', 'destination:id,name,city'])
+            ->with([
+                'customer:id,name',
+                'carrier:id,name',
+                'origin:id,name,city,country,latitude,longitude',
+                'destination:id,name,city,country,latitude,longitude',
+            ])
             ->orderByDesc('created_at')
             ->orderByDesc('id')
             ->limit(5)
@@ -100,11 +105,88 @@ class DashboardService
 
         $delayedShipments = (clone $baseShipments)
             ->where('is_delayed', true)
-            ->with(['customer:id,name', 'carrier:id,name', 'origin:id,name,city', 'destination:id,name,city'])
+            ->with([
+                'customer:id,name',
+                'carrier:id,name',
+                'origin:id,name,city,country,latitude,longitude',
+                'destination:id,name,city,country,latitude,longitude',
+            ])
             ->orderByDesc('delay_hours')
             ->orderByDesc('id')
             ->limit(5)
             ->get();
+
+        $mapShipments = (clone $baseShipments)
+            ->with([
+                'carrier:id,name',
+                'origin:id,name,city,country,latitude,longitude',
+                'destination:id,name,city,country,latitude,longitude',
+                'trackingEvents' => fn ($query) => $query
+                    ->with('location:id,name,city,country,latitude,longitude')
+                    ->orderBy('occurred_at')
+                    ->orderBy('id'),
+            ])
+            ->orderByDesc('updated_at')
+            ->orderByDesc('id')
+            ->limit(25)
+            ->get()
+            ->map(function (Shipment $shipment): ?array {
+                if (
+                    $shipment->origin?->latitude === null
+                    || $shipment->origin?->longitude === null
+                    || $shipment->destination?->latitude === null
+                    || $shipment->destination?->longitude === null
+                ) {
+                    return null;
+                }
+
+                $latestPoint = null;
+                foreach ($shipment->trackingEvents->reverse() as $event) {
+                    $lat = $event->latitude ?? $event->location?->latitude;
+                    $lng = $event->longitude ?? $event->location?->longitude;
+
+                    if ($lat !== null && $lng !== null) {
+                        $latestPoint = [
+                            'lat' => (float) $lat,
+                            'lng' => (float) $lng,
+                            'location_name' => $event->location?->name ?? $event->event_type,
+                            'event_type' => $event->event_type,
+                            'status' => $event->status?->value,
+                            'occurred_at' => $event->occurred_at?->format('d M Y H:i'),
+                            'is_exception' => (bool) $event->is_exception,
+                        ];
+                        break;
+                    }
+                }
+
+                return [
+                    'id' => $shipment->id,
+                    'shipment_number' => $shipment->shipment_number,
+                    'url' => route('shipments.show', $shipment->id),
+                    'status' => $shipment->current_status?->value,
+                    'is_delayed' => (bool) $shipment->is_delayed,
+                    'delay_hours' => $shipment->delay_hours !== null ? (float) $shipment->delay_hours : 0.0,
+                    'carrier' => $shipment->carrier?->name,
+                    'origin' => [
+                        'name' => $shipment->origin->name,
+                        'city' => $shipment->origin->city,
+                        'country' => $shipment->origin->country,
+                        'lat' => (float) $shipment->origin->latitude,
+                        'lng' => (float) $shipment->origin->longitude,
+                    ],
+                    'destination' => [
+                        'name' => $shipment->destination->name,
+                        'city' => $shipment->destination->city,
+                        'country' => $shipment->destination->country,
+                        'lat' => (float) $shipment->destination->latitude,
+                        'lng' => (float) $shipment->destination->longitude,
+                    ],
+                    'latest_point' => $latestPoint,
+                ];
+            })
+            ->filter()
+            ->values()
+            ->all();
 
         $openExceptions = (clone $baseExceptions)
             ->where('status', ExceptionStatus::OPEN->value)
@@ -143,6 +225,7 @@ class DashboardService
                 'delayed_shipments' => $delayedShipments,
                 'open_exceptions' => $openExceptions,
             ],
+            'map_shipments' => $mapShipments,
             'scenario' => [
                 'delay_threshold_hours' => $delayThresholdHours,
                 'route_focus' => (string) config('cargotrace.scenario.route_focus', 'Southeast Asia -> Europe'),
