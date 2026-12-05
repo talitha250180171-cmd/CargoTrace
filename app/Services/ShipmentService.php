@@ -127,11 +127,10 @@ class ShipmentService
         });
     }
 
-    public function update(Shipment $shipment, array $data): Shipment
+        public function update(Shipment $shipment, array $data): Shipment
     {
         return DB::transaction(function () use ($shipment, $data) {
-            // Identitas shipment dan pencatat awal tidak boleh diganti
-            // melalui proses update CRUD biasa.
+            // Identity and lifecycle fields cannot be changed through a normal update.
             unset(
                 $data['shipment_number'],
                 $data['created_by'],
@@ -145,14 +144,7 @@ class ShipmentService
             $shipment->update($data);
 
             // Recalculate delay whenever expected or estimated arrival changes.
-$this->etaService->calculateAndUpdate($shipment);
-
-return $shipment->refresh()->load([
-    'customer',
-    'carrier',
-    'origin',
-    'destination',
-]);
+            $this->etaService->calculateAndUpdate($shipment);
 
             return $shipment->refresh()->load([
                 'customer',

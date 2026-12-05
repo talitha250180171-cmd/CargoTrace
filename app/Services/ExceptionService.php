@@ -65,7 +65,7 @@ class ExceptionService
                     'user_id' => $shipment->customer_id,
                     'shipment_id' => $shipment->id,
                     'type' => 'SHIPMENT_EXCEPTION_CREATED',
-                    'message' => "Ada masalah baru pada pengiriman {$shipment->shipment_number}: {$type->value}.",
+                    'message' => "A new issue was reported on shipment {$shipment->shipment_number}: {$type->value}.",
                 ]);
             }
 
@@ -127,7 +127,7 @@ class ExceptionService
                     'user_id' => $locked->shipment->customer_id,
                     'shipment_id' => $locked->shipment_id,
                     'type' => 'SHIPMENT_EXCEPTION_STATUS_CHANGED',
-                    'message' => "Status masalah pengiriman {$locked->shipment->shipment_number} berubah menjadi {$targetStatus->value}.",
+                    'message' => "The issue status of shipment {$locked->shipment->shipment_number} changed to {$targetStatus->value}.",
                 ]);
             }
 

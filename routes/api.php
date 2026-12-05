@@ -1,12 +1,12 @@
 <?php
 
-use App\Http\Controllers\Api\TrackingController;
-use App\Http\Controllers\Api\ShipmentExceptionController;
 use App\Http\Controllers\Api\Admin\UserController as ApiAdminUserController;
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\CarrierController;
 use App\Http\Controllers\Api\LocationController;
 use App\Http\Controllers\Api\ShipmentController;
+use App\Http\Controllers\Api\ShipmentExceptionController;
+use App\Http\Controllers\Api\TrackingController;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -41,12 +41,11 @@ Route::middleware('auth:sanctum')->group(function () {
     */
 
     // Tracking
-Route::get('/shipments/{id}/tracking', [TrackingController::class, 'index'])
-    ->whereNumber('id');
+    Route::get('/shipments/{id}/tracking', [TrackingController::class, 'index'])
+        ->whereNumber('id');
 
-Route::post('/shipments/{id}/tracking', [TrackingController::class, 'store'])
-    ->whereNumber('id');
-
+    Route::post('/shipments/{id}/tracking', [TrackingController::class, 'store'])
+        ->whereNumber('id');
 
     // Shipment Exceptions
     Route::get('/shipments/{shipmentId}/exceptions', [ShipmentExceptionController::class, 'index'])
