@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Web\ShipmentEtaController;
+use App\Http\Controllers\Web\ShipmentWeatherController;
 use App\Http\Controllers\Web\TrackingController;
 use App\Http\Controllers\Web\ShipmentExceptionController;
 use App\Http\Controllers\Web\Admin\AuditLogController as AdminAuditLogController;
@@ -53,6 +54,10 @@ Route::middleware('auth')->group(function () {
     Route::patch('/shipments/{id}/eta', [ShipmentEtaController::class, 'update'])
     ->whereNumber('id')
     ->name('shipments.eta.update');
+
+    Route::get('/shipments/{id}/weather', [ShipmentWeatherController::class, 'show'])
+        ->whereNumber('id')
+        ->name('shipments.weather');
 
     Route::get('/shipments', [ShipmentController::class, 'index'])->name('shipments.index');
     Route::get('/shipments/create', [ShipmentController::class, 'create'])->name('shipments.create');

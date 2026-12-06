@@ -1,4 +1,4 @@
-@extends('layouts.cargotrace')
+﻿@extends('layouts.cargotrace')
 
 @section('title', 'Detail Shipment')
 
@@ -7,6 +7,8 @@
 @endpush
 
 @section('content')
+
+@include('shipments.partials.weather-card')
 
 @php
     $thresholds = config('cargotrace.delay.severity_thresholds', []);
