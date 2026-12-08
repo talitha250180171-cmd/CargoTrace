@@ -2,8 +2,10 @@
 
 namespace App\Http\Requests\Shipment;
 
+use App\Models\Shipment;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\Validator;
 
 class UpdateShipmentRequest extends FormRequest
 {
@@ -55,5 +57,39 @@ class UpdateShipmentRequest extends FormRequest
                 'after:expected_departure',
             ],
         ];
+    }
+
+    public function withValidator(Validator $validator): void
+    {
+        $validator->after(function (Validator $validator): void {
+            if ($validator->errors()->hasAny(['origin_id', 'destination_id'])) {
+                return;
+            }
+
+            $hasOrigin = $this->has('origin_id');
+            $hasDestination = $this->has('destination_id');
+
+            // When both fields are present, Laravel's 'different:origin_id' rule handles them.
+            if (! ($hasOrigin xor $hasDestination)) {
+                return;
+            }
+
+            $shipmentId = $this->route('id');
+            $shipment = $shipmentId instanceof Shipment
+                ? $shipmentId
+                : ($shipmentId !== null ? Shipment::find($shipmentId) : null);
+
+            if (! $shipment) {
+                return;
+            }
+
+            $originId = $hasOrigin ? (int) $this->input('origin_id') : (int) $shipment->origin_id;
+            $destinationId = $hasDestination ? (int) $this->input('destination_id') : (int) $shipment->destination_id;
+
+            if ($originId === $destinationId) {
+                $field = $hasDestination ? 'destination_id' : 'origin_id';
+                $validator->errors()->add($field, 'The destination and origin locations must be different.');
+            }
+        });
     }
 }

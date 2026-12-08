@@ -117,6 +117,55 @@ class WeatherIntegrationTest extends TestCase
         Http::assertSentCount(1);
     }
 
+    public function test_service_respects_open_meteo_base_url_without_duplicating_forecast(): void
+    {
+        Http::fake([
+            'weather.example.test/*' => Http::response([
+                'current' => [
+                    'time' => '2026-12-05T20:00',
+                    'temperature_2m' => 25.0,
+                    'wind_speed_10m' => 10.0,
+                    'precipitation' => 0.0,
+                    'weather_code' => 0,
+                ],
+            ], 200),
+        ]);
+
+        config()->set('cargotrace.external_apis.open_meteo.base_url', 'https://weather.example.test/v1/');
+        $weather = app(WeatherService::class)->current(2.50, 104.50);
+        $this->assertTrue($weather['available']);
+
+        config()->set('cargotrace.external_apis.open_meteo.base_url', 'https://weather.example.test/v1/forecast');
+        $weatherSecond = app(WeatherService::class)->current(3.50, 105.50);
+        $this->assertTrue($weatherSecond['available']);
+
+        Http::assertSent(fn ($request) => str_starts_with($request->url(), 'https://weather.example.test/v1/forecast?')
+            && ! str_contains($request->url(), '/v1/v1')
+            && ! str_contains($request->url(), '/forecast/forecast'));
+        Http::assertSentCount(2);
+    }
+
+    public function test_service_respects_configured_cache_ttl_seconds(): void
+    {
+        $this->fakeWeather();
+
+        config()->set('cargotrace.external_apis.open_meteo.cache_ttl_seconds', 60);
+        $service = app(WeatherService::class);
+
+        $service->current(10.10, 20.20);
+        $service->current(10.10, 20.20);
+        Http::assertSentCount(1);
+
+        $this->travel(61)->seconds();
+        $service->current(10.10, 20.20);
+        Http::assertSentCount(2);
+
+        config()->set('cargotrace.external_apis.open_meteo.cache_ttl_seconds', 0);
+        $service->current(11.11, 21.21);
+        $service->current(11.11, 21.21);
+        Http::assertSentCount(4);
+    }
+
     // ----- Endpoint ---------------------------------------------------------
 
     public function test_endpoint_uses_origin_when_shipment_has_no_tracked_position(): void

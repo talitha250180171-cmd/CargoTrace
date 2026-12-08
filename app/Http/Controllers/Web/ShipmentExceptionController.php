@@ -9,8 +9,10 @@ use App\Http\Requests\Exception\UpdateShipmentExceptionStatusRequest;
 use App\Models\Shipment;
 use App\Models\ShipmentException;
 use App\Services\ExceptionService;
+use DomainException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 
 class ShipmentExceptionController extends Controller
@@ -63,11 +65,17 @@ class ShipmentExceptionController extends Controller
 
         $status = ExceptionStatus::from($request->validated('status'));
 
-        $this->exceptionService->transitionStatus(
-            $exception,
-            $status,
-            $request->user()
-        );
+        try {
+            $this->exceptionService->transitionStatus(
+                $exception,
+                $status,
+                $request->user()
+            );
+        } catch (DomainException $e) {
+            throw ValidationException::withMessages([
+                'status' => $e->getMessage(),
+            ]);
+        }
 
         return redirect()
             ->route('shipments.exceptions.index', $exception->shipment_id)

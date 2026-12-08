@@ -2,6 +2,7 @@
 
 namespace App\Http\Resources;
 
+use App\Enums\ShipmentStatus;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
@@ -31,6 +32,8 @@ class ShipmentResource extends JsonResource
             'is_delayed' => $this->is_delayed,
             'delay_hours' => $this->delay_hours,
             'delay_severity' => $this->delay_severity?->value,
+            'delay_threshold_hours' => (int) config('cargotrace.scenario.delay_threshold_hours', 12),
+            'delay_reason' => $this->delayReason(),
 
             'customer' => $this->whenLoaded(
                 'customer',
@@ -80,8 +83,42 @@ class ShipmentResource extends JsonResource
                 ])
             ),
 
+            'exceptions' => $this->whenLoaded(
+                'exceptions',
+                fn () => $this->exceptions->map(fn ($exception) => [
+                    'id' => $exception->id,
+                    'shipment_id' => $exception->shipment_id,
+                    'type' => $exception->type?->value,
+                    'severity' => $exception->severity?->value,
+                    'status' => $exception->status?->value,
+                    'description' => $exception->description,
+                    'detected_at' => $exception->detected_at?->toISOString(),
+                    'resolved_at' => $exception->resolved_at?->toISOString(),
+                    'created_by' => $exception->created_by,
+                ])
+            ),
+
             'created_at' => $this->created_at,
             'updated_at' => $this->updated_at,
         ];
+    }
+
+    private function delayReason(): string
+    {
+        $isDelivered = $this->current_status === ShipmentStatus::DELIVERED;
+        $reference = $isDelivered ? $this->actual_arrival : $this->estimated_arrival;
+        $referenceLabel = $isDelivered ? 'actual arrival' : 'estimated arrival';
+
+        if (! $reference || ! $this->expected_arrival) {
+            return 'No arrival estimate has been recorded yet to evaluate delay.';
+        }
+
+        if ((bool) $this->is_delayed) {
+            $hours = number_format((float) $this->delay_hours, 2, '.', '');
+
+            return "Arrival ({$referenceLabel}) is {$hours} hours later than expected arrival.";
+        }
+
+        return 'On schedule (arrival is on or before expected arrival).';
     }
 }

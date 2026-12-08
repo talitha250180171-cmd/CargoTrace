@@ -2,10 +2,15 @@
 
 namespace Tests\Feature;
 
+use App\Enums\ExceptionStatus;
+use App\Enums\ExceptionType;
+use App\Enums\Severity;
 use App\Enums\ShipmentStatus;
 use App\Enums\UserRole;
 use App\Models\Carrier;
+use App\Models\Location;
 use App\Models\Shipment;
+use App\Models\ShipmentException;
 use App\Models\TrackingEvent;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -264,6 +269,43 @@ class ShipmentApiTest extends TestCase
         $this->getJson('/api/shipments/999999')->assertNotFound();
     }
 
+    public function test_shipment_detail_resource_exposes_delay_threshold_reason_and_exceptions(): void
+    {
+        $expectedArrival = now()->addDays(10)->startOfMinute();
+        $estimatedArrival = $expectedArrival->copy()->addHours(14);
+
+        $shipment = $this->makeShipment($this->customer, $this->operator, [
+            'expected_arrival' => $expectedArrival,
+            'estimated_arrival' => $estimatedArrival,
+            'is_delayed' => true,
+            'delay_hours' => 14.00,
+            'delay_severity' => Severity::MEDIUM,
+        ]);
+
+        $exception = ShipmentException::create([
+            'shipment_id' => $shipment->id,
+            'type' => ExceptionType::CUSTOMS_HOLD,
+            'severity' => Severity::HIGH,
+            'status' => ExceptionStatus::OPEN,
+            'description' => 'Customs inspection required.',
+            'detected_at' => now()->subHour(),
+            'created_by' => $this->operator->id,
+        ]);
+
+        config()->set('cargotrace.scenario.delay_threshold_hours', 12);
+
+        Sanctum::actingAs($this->customer);
+
+        $this->getJson("/api/shipments/{$shipment->id}")
+            ->assertOk()
+            ->assertJsonPath('data.delay_threshold_hours', 12)
+            ->assertJsonPath('data.delay_reason', 'Arrival (estimated arrival) is 14.00 hours later than expected arrival.')
+            ->assertJsonCount(1, 'data.exceptions')
+            ->assertJsonPath('data.exceptions.0.id', $exception->id)
+            ->assertJsonPath('data.exceptions.0.type', 'CUSTOMS_HOLD')
+            ->assertJsonPath('data.exceptions.0.status', 'OPEN');
+    }
+
     // ----- Update -----------------------------------------------------------
 
     public function test_operator_can_update_shipment(): void
@@ -308,6 +350,61 @@ class ShipmentApiTest extends TestCase
         $this->putJson("/api/shipments/{$shipment->id}", $payload)->assertForbidden();
 
         $this->assertSame('Electronics', $shipment->fresh()->cargo_type);
+    }
+
+    public function test_partial_patch_cannot_set_destination_equal_to_existing_origin(): void
+    {
+        $shipment = $this->makeShipment($this->customer, $this->operator);
+        $originalDestinationId = $shipment->destination_id;
+
+        Sanctum::actingAs($this->operator);
+
+        $this->patchJson("/api/shipments/{$shipment->id}", [
+            'destination_id' => $shipment->origin_id,
+        ])
+            ->assertStatus(422)
+            ->assertJsonValidationErrors('destination_id');
+
+        $this->assertSame($originalDestinationId, $shipment->fresh()->destination_id);
+    }
+
+    public function test_partial_patch_cannot_set_origin_equal_to_existing_destination(): void
+    {
+        $shipment = $this->makeShipment($this->customer, $this->operator);
+        $originalOriginId = $shipment->origin_id;
+
+        Sanctum::actingAs($this->operator);
+
+        $this->patchJson("/api/shipments/{$shipment->id}", [
+            'origin_id' => $shipment->destination_id,
+        ])
+            ->assertStatus(422)
+            ->assertJsonValidationErrors('origin_id');
+
+        $this->assertSame($originalOriginId, $shipment->fresh()->origin_id);
+    }
+
+    public function test_partial_patch_allows_updating_route_to_two_distinct_locations(): void
+    {
+        $shipment = $this->makeShipment($this->customer, $this->operator);
+        $newPort = Location::create([
+            'name' => 'Port of Hamburg',
+            'city' => 'Hamburg',
+            'country' => 'Germany',
+            'latitude' => 53.5461,
+            'longitude' => 9.9661,
+        ]);
+
+        Sanctum::actingAs($this->operator);
+
+        $this->patchJson("/api/shipments/{$shipment->id}", [
+            'origin_id' => $shipment->destination_id,
+            'destination_id' => $newPort->id,
+        ])->assertOk();
+
+        $fresh = $shipment->fresh();
+        $this->assertSame($shipment->destination_id, $fresh->origin_id);
+        $this->assertSame($newPort->id, $fresh->destination_id);
     }
 
     // ----- Delete -----------------------------------------------------------

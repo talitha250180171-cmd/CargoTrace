@@ -183,18 +183,18 @@ flowchart TD
   - `ShipmentEtaController`: updates `estimated_arrival` on non-terminal shipments and invokes `EtaService`.
   - `ShipmentWeatherController`: authorizes shipment visibility (`findVisible` + `view` policy), resolves latest tracked or origin coordinates, and returns JSON weather data from `WeatherService`.
   - `TrackingController`: appends tracking events via `TrackingService`.
-  - `ShipmentExceptionController`: lists exceptions, creates exceptions, and transitions exception status.
+  - `ShipmentExceptionController`: lists exceptions, creates exceptions, and transitions exception status (converting invalid `DomainException` transitions into Web validation redirects).
 - **API Controllers (`app/Http/Controllers/Api/`)**:
   - `AuthController`: Sanctum token issuance (`register`, `login`), token revocation (`logout`), and current user (`user` via `UserResource`).
-  - `Admin\UserController`: paginated `UserResource` collection (`role:admin`).
+  - `Admin\UserController`: paginated `UserResource` collection (`role:admin`) honoring `?per_page=` (`1–100`, defaulting to `cargotrace.pagination.per_page`).
   - `CarrierController` & `LocationController`: `index` (`CarrierResource`/`LocationResource`) and `store`.
-  - `ShipmentController`: REST CRUD (`index`, `store`, `show`, `update`, `destroy`) returning `ShipmentResource`.
+  - `ShipmentController`: REST CRUD (`index`, `store`, `show`, `update`, `destroy`) returning `ShipmentResource` (including `delay_threshold_hours`, `delay_reason`, and eager-loaded `exceptions` on detail responses).
   - `TrackingController`: `index` and `store` returning `TrackingEventResource`.
   - `ShipmentExceptionController`: `index`, `store`, and `update` returning JSON exception payloads.
 
 ### 3.2 Middleware, Requests & Policies
 - **`RoleMiddleware`** (`app/Http/Middleware/RoleMiddleware.php`): checks `User::hasRole(...)`, returning `401` when unauthenticated on API/JSON requests or `403` when the role does not match.
-- **Form Requests (`app/Http/Requests/`)**: enforce type, enum, existence, uniqueness, and date rules across Auth, Carrier, Location, Shipment, Tracking, and Exception inputs.
+- **Form Requests (`app/Http/Requests/`)**: enforce type, enum, existence, uniqueness, and date rules across Auth, Carrier, Location, Shipment, Tracking, and Exception inputs (including `UpdateShipmentRequest` cross-checking partial `PATCH` `origin_id`/`destination_id` updates against stored values).
 - **Policies (`app/Policies/`)**:
   - `ShipmentPolicy`: `admin`/`operator` create and update; `customer` views own shipments only; `admin` only can delete.
   - `TrackingEventPolicy`: `admin`/`operator` create; `update` and `delete` always return `false`.
@@ -210,7 +210,7 @@ flowchart TD
 - **`TrackingService`**: uses `DB::transaction` + `lockForUpdate()`, validates chronological `occurred_at` with configurable future tolerance, enforces `ShipmentStatus::canTransitionTo()`, sets `actual_arrival` on `DELIVERED`, and recalculates delay via `EtaService`.
 - **`EtaService`**: evaluates `actual_arrival` (`DELIVERED`) or `estimated_arrival` against `expected_arrival` to compute `is_delayed`, `delay_hours`, and `delay_severity` (`LOW`, `MEDIUM`, `HIGH`).
 - **`ExceptionService`**: creates exceptions in `OPEN` status, executes locked transitions (`OPEN -> INVESTIGATING -> RESOLVED`, setting `resolved_at`), and records `AuditLog` and customer `Notification` rows atomically inside `DB::transaction`.
-- **`WeatherService`**: validates coordinates, rounds to 2 decimal places, caches responses in Laravel's `Cache` store, queries Open-Meteo (`https://api.open-meteo.com/v1/forecast`), and returns safe `unavailable` payloads on network, HTTP, or payload errors. Strictly informational and independent of `EtaService`.
+- **`WeatherService`**: validates coordinates, rounds to 2 decimal places, reads `cargotrace.external_apis.open_meteo` (`base_url`, `timeout_seconds`, `cache_ttl_seconds`) while normalizing `/forecast`, caches responses in Laravel's `Cache` store, queries Open-Meteo, and returns safe `unavailable` payloads on network, HTTP, or payload errors. Strictly informational and independent of `EtaService`.
 - **`CarrierService` & `LocationService`**: handle paginated listing, creation, updates, and reference-checked deletion before hitting database FK constraints.
 
 ### 3.4 Models, Guards, Seeders & Deployment (`app/Models/`, `database/`, Railway)

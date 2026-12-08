@@ -49,6 +49,8 @@ Verified against `composer.json`, `package.json`, Blade templates, and the deplo
 - **Shipment Management**
   - Automatic unique shipment number generation (`CT-YYYYMMDD-XXXXXX`) in `ShipmentService`.
   - Web and REST API CRUD with search, filtering (`search`, `status`, `carrier_id`, `origin_id`, `destination_id`, `date_from`, `date_to`, `is_delayed`), sorting, and pagination.
+  - `UpdateShipmentRequest` prevents partial `PATCH` updates from setting `origin_id` and `destination_id` to the same location even when only one field is submitted.
+  - `ShipmentResource` exposes `delay_threshold_hours`, `delay_reason`, and eager-loaded `exceptions` on shipment detail responses (`GET /api/shipments/{id}`).
   - Deletion is restricted to `admin` and blocked if historical `tracking_events` or `shipment_exceptions` exist.
 - **Append-Only Tracking & Interactive Shipment Map**
   - `TrackingService` records tracking events inside `DB::transaction` with `lockForUpdate()`, validating chronological `occurred_at`, configurable future tolerance (`cargotrace.tracking.future_tolerance_minutes`), and `ShipmentStatus::canTransitionTo()`.
@@ -58,10 +60,10 @@ Verified against `composer.json`, `package.json`, Blade templates, and the deplo
   - Updates `estimated_arrival` via `PATCH /shipments/{id}/eta` (Web) and recalculates automatically on shipment updates and tracking events.
   - Compares `actual_arrival` (for `DELIVERED`) or `estimated_arrival` against `expected_arrival`, classifying `delay_severity` (`LOW`, `MEDIUM`, `HIGH`) using configurable thresholds in `config/cargotrace.php`.
 - **Informational Weather Context (`WeatherService`)**
-  - `GET /shipments/{id}/weather` (`ShipmentWeatherController`) fetches current weather at the shipment's latest tracked coordinates (falling back to the origin port) from Open-Meteo (`WeatherService`), caches responses, handles outages gracefully without failing the shipment page, and presents weather strictly as informational context rather than a delay calculation input.
+  - `GET /shipments/{id}/weather` (`ShipmentWeatherController`) fetches current weather at the shipment's latest tracked coordinates (falling back to the origin port) from Open-Meteo (`WeatherService`), reading `cargotrace.external_apis.open_meteo` settings (`base_url`, `timeout_seconds`, `cache_ttl_seconds`) without duplicating `/v1` or `/forecast`, caching responses, handling outages gracefully, and presenting weather strictly as informational context rather than a delay calculation input.
 - **Exception Management (`ExceptionService`)**
   - Records operational exceptions (`CUSTOMS_HOLD`, `WEATHER_DELAY`, `PORT_CONGESTION`, `DAMAGED`, `MISROUTED`, `DOCUMENTATION_ISSUE`) via Web and API.
-  - Enforces `OPEN -> INVESTIGATING -> RESOLVED` transitions (`resolved_at` set automatically when resolved) and atomically creates `AuditLog` and customer `Notification` records in the same database transaction.
+  - Enforces `OPEN -> INVESTIGATING -> RESOLVED` transitions (`resolved_at` set automatically when resolved), returns `422` JSON errors on invalid API transitions and safe validation redirects on invalid Web transitions, and atomically creates `AuditLog` and customer `Notification` records in the same database transaction.
 - **Notifications & Admin Audit Logs**
   - **Notifications** (`/notifications`, `PATCH /notifications/{notification}/read`): Authenticated users view their own notifications (type, message, shipment link, timestamp, read/unread state) and mark their own notifications as read.
   - **Audit Logs** (`/admin/audit-logs`): Admin-only read-only viewer displaying recorded actions, entity type, entity ID, actor, and timestamp.
@@ -170,7 +172,7 @@ All REST API endpoints are defined in `routes/api.php` under `/api` and return J
 | **Locations** | `POST /api/locations` | `admin` |
 | **Exceptions** | `GET /api/shipments/{shipmentId}/exceptions` | Authenticated (visible shipment) |
 | **Exceptions** | `POST /api/shipments/{shipmentId}/exceptions`, `PATCH /api/exceptions/{exceptionId}` | `admin`, `operator` |
-| **Admin** | `GET /api/admin/users` | `admin` (`role:admin`) |
+| **Admin** | `GET /api/admin/users` (supports optional `?per_page=`, clamped `1–100`) | `admin` (`role:admin`) |
 
 To use the Postman collection:
 1. Import [docs/CargoTrace.postman_collection.json](docs/CargoTrace.postman_collection.json) into Postman.
@@ -189,7 +191,7 @@ php artisan test
 ```
 
 Verified full-suite result (recorded in [docs/TEST_RESULTS.md](docs/TEST_RESULTS.md)):
-- **131 tests passed, 555 assertions, 0 failures** across 16 Feature test suites (`tests/Feature/`) and 3 Unit test suites (`tests/Unit/`).
+- **140 tests passed, 595 assertions, 0 failures** across 16 Feature test suites (`tests/Feature/`) and 3 Unit test suites (`tests/Unit/`).
 
 ---
 
