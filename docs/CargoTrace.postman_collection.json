@@ -327,7 +327,7 @@
 								}
 							]
 						},
-						"description": "Returns full shipment details including customer, carrier, origin, destination, items, and tracking_events."
+						"description": "Returns full shipment details including delay_threshold_hours, delay_reason, customer, carrier, origin, destination, items, tracking_events, and exceptions."
 					},
 					"response": []
 				},
@@ -850,9 +850,17 @@
 								"api",
 								"admin",
 								"users"
+							],
+							"query": [
+								{
+									"key": "per_page",
+									"value": "15",
+									"description": "1 to 100",
+									"disabled": true
+								}
 							]
 						},
-						"description": "Admin role only (role:admin middleware + UserPolicy::viewAny)."
+						"description": "Admin role only (role:admin middleware + UserPolicy::viewAny). Supports optional per_page pagination (1-100)."
 					},
 					"response": []
 				}

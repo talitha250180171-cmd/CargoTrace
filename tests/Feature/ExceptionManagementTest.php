@@ -128,6 +128,24 @@ class ExceptionManagementTest extends TestCase
         $this->service->transitionStatus($exception, ExceptionStatus::OPEN, $this->operator);
     }
 
+    public function test_invalid_web_exception_transition_redirects_with_validation_error_instead_of_500(): void
+    {
+        $exception = $this->openException();
+        $exception = $this->service->transitionStatus($exception, ExceptionStatus::RESOLVED, $this->operator);
+
+        $exceptionsUrl = route('shipments.exceptions.index', $this->shipment->id);
+
+        $response = $this->actingAs($this->operator)
+            ->from($exceptionsUrl)
+            ->patch(route('shipments.exceptions.update', $exception->id), [
+                'status' => ExceptionStatus::OPEN->value,
+            ]);
+
+        $response->assertRedirect($exceptionsUrl);
+        $response->assertSessionHasErrors('status');
+        $this->assertSame(ExceptionStatus::RESOLVED, $exception->fresh()->status);
+    }
+
     public function test_policy_allows_staff_and_blocks_customers_from_managing_exceptions(): void
     {
         $exception = $this->openException();

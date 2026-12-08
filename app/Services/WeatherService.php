@@ -18,8 +18,8 @@ use Throwable;
  * empty payload, invalid coordinates) is returned as an "unavailable" result so
  * a weather outage can never break a shipment page.
  *
- * Optional config (config/cargotrace.php), all with safe defaults:
- *   weather.base_url, weather.timeout (seconds), weather.cache_minutes
+ * Optional config (config/cargotrace.php external_apis.open_meteo), all with safe defaults:
+ *   base_url, timeout_seconds, cache_ttl_seconds
  */
 class WeatherService
 {
@@ -45,15 +45,17 @@ class WeatherService
 
         $result = $this->fetch($lat, $lng);
 
+        $ttlSeconds = (int) config('cargotrace.external_apis.open_meteo.cache_ttl_seconds', 1800);
+
         // Successful results are cached for a while; failures only briefly so
         // an outage does not hammer the external service.
-        Cache::put(
-            $cacheKey,
-            $result,
-            $result['available']
-                ? now()->addMinutes((int) config('cargotrace.weather.cache_minutes', 30))
-                : now()->addMinute()
-        );
+        if ($result['available']) {
+            if ($ttlSeconds > 0) {
+                Cache::put($cacheKey, $result, now()->addSeconds($ttlSeconds));
+            }
+        } else {
+            Cache::put($cacheKey, $result, now()->addMinute());
+        }
 
         return $result;
     }
@@ -63,12 +65,14 @@ class WeatherService
      */
     private function fetch(float $lat, float $lng): array
     {
+        $timeoutSeconds = max(1, (int) config('cargotrace.external_apis.open_meteo.timeout_seconds', 5));
+
         try {
-            $response = Http::timeout((int) config('cargotrace.weather.timeout', 5))
-                ->connectTimeout(3)
+            $response = Http::timeout($timeoutSeconds)
+                ->connectTimeout(min(3, $timeoutSeconds))
                 ->acceptJson()
                 ->get(
-                    config('cargotrace.weather.base_url', 'https://api.open-meteo.com/v1/forecast'),
+                    $this->endpointUrl(),
                     [
                         'latitude' => $lat,
                         'longitude' => $lng,
@@ -103,6 +107,27 @@ class WeatherService
             'observed_at' => $current['time'] ?? null,
             'source' => 'Open-Meteo',
         ];
+    }
+
+    /**
+     * Resolve the Open-Meteo forecast endpoint without duplicating /v1 or /forecast.
+     */
+    private function endpointUrl(): string
+    {
+        $baseUrl = rtrim(
+            trim((string) config('cargotrace.external_apis.open_meteo.base_url', 'https://api.open-meteo.com/v1')),
+            '/'
+        );
+
+        if ($baseUrl === '') {
+            $baseUrl = 'https://api.open-meteo.com/v1';
+        }
+
+        if (str_ends_with($baseUrl, '/forecast')) {
+            return $baseUrl;
+        }
+
+        return $baseUrl . '/forecast';
     }
 
     /**
