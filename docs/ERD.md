@@ -1,8 +1,8 @@
 # CargoTrace Entity Relationship Diagram (ERD)
 
-Dokumen ini menggambarkan struktur database **CargoTrace** secara akurat berdasarkan file migrasi di `database/migrations/` dan relasi model di `app/Models/`.
+This document accurately depicts the **CargoTrace** database structure based on the migration files in `database/migrations/` and the Eloquent model relationships in `app/Models/`.
 
-## 1. Diagram Relasi Entitas Utama (Domain & Autentikasi)
+## 1. Core Entity Relationship Diagram (Domain & Authentication)
 
 ```mermaid
 erDiagram
@@ -158,9 +158,9 @@ erDiagram
     shipments |o--o{ notifications : "shipment_id (SET NULL)"
 ```
 
-## 2. Tabel Infrastruktur Bawaan Laravel
+## 2. Laravel Default Infrastructure Tables
 
-Selain 10 tabel domain & autentikasi di atas, migrasi awal Laravel (`0001_01_01_*`) juga membuat 7 tabel infrastruktur berikut:
+In addition to the 10 domain and authentication tables above, Laravel's initial migrations (`0001_01_01_*`) also create the following 7 infrastructure tables:
 
 - `password_reset_tokens` (`email` PK, `token`, `created_at`)
 - `sessions` (`id` PK, `user_id` indexed, `ip_address`, `user_agent`, `payload`, `last_activity` indexed)
@@ -170,7 +170,7 @@ Selain 10 tabel domain & autentikasi di atas, migrasi awal Laravel (`0001_01_01_
 - `job_batches` (`id` PK, `name`, `total_jobs`, `pending_jobs`, `failed_jobs`, `failed_job_ids`, `options`, `cancelled_at`, `created_at`, `finished_at`)
 - `failed_jobs` (`id` PK, `uuid` UK, `connection`, `queue`, `payload`, `exception`, `failed_at`)
 
-## 3. Catatan Integritas & Aturan Relasi
+## 3. Integrity Notes & Relationship Rules
 
-- **Perlindungan Data Historis**: `tracking_events.shipment_id` dan `shipment_exceptions.shipment_id` memakai `ON DELETE RESTRICT` di level MySQL serta dijaga oleh `ShipmentService::delete()` dan `booted()` model guard (`TrackingEvent` append-only; `ShipmentException` tidak dapat dihapus dan hanya transisi `OPEN -> INVESTIGATING -> RESOLVED`).
-- **Relasi Master Data**: `shipments` memakai `ON DELETE RESTRICT` untuk `customer_id`, `carrier_id`, `origin_id`, `destination_id`, dan `created_by` agar data referensi yang sedang digunakan tidak terhapus secara tidak sengaja.
+- **Historical Data Protection**: `tracking_events.shipment_id` and `shipment_exceptions.shipment_id` use `ON DELETE RESTRICT` at the MySQL level and are further protected by `ShipmentService::delete()` and `booted()` model guards (`TrackingEvent` is strictly append-only; `ShipmentException` cannot be deleted and only transitions `OPEN -> INVESTIGATING -> RESOLVED`).
+- **Master Data References**: `shipments` applies `ON DELETE RESTRICT` to `customer_id`, `carrier_id`, `origin_id`, `destination_id`, and `created_by` so referenced master or user records cannot be deleted accidentally while in use.

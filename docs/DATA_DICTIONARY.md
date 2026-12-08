@@ -1,222 +1,222 @@
 # CargoTrace Data Dictionary
 
-Dokumen ini merinci seluruh tabel, tipe data MySQL, constraint, index, dan relasi berdasarkan file migrasi aktual di `database/migrations/` dan model di `app/Models/`.
+This document details every database table, MySQL data type, constraint, index, and Eloquent relationship based on the actual migration files in `database/migrations/` and model definitions in `app/Models/`.
 
 ---
 
-## 1. Tabel Domain & Autentikasi
+## 1. Domain & Authentication Tables
 
 ### 1.1 `users`
-Sumber migrasi: `0001_01_01_000000_create_users_table.php`, `2026_11_27_200001_add_role_to_users_table.php`
+Migration sources: `0001_01_01_000000_create_users_table.php`, `2026_11_27_200001_add_role_to_users_table.php`
 Model: `App\Models\User`
 
-| Kolom | Tipe Data | Nullable | Default | Constraint / Index | Keterangan |
+| Column | Data Type | Nullable | Default | Constraint / Index | Description |
 |---|---|---|---|---|---|
-| `id` | `BIGINT UNSIGNED` | Tidak | Auto Increment | `PRIMARY KEY` | ID unik pengguna |
-| `name` | `VARCHAR(255)` | Tidak | - | - | Nama lengkap pengguna |
-| `email` | `VARCHAR(255)` | Tidak | - | `UNIQUE` (`users_email_unique`) | Alamat email login |
-| `role` | `ENUM('admin','operator','customer')` | Tidak | `'customer'` | `INDEX` (`users_role_index`) | Peran pengguna (`App\Enums\UserRole`) |
-| `email_verified_at` | `TIMESTAMP` | Ya | `NULL` | - | Waktu verifikasi email |
-| `password` | `VARCHAR(255)` | Tidak | - | - | Password ter-hash (`hashed` cast) |
-| `remember_token` | `VARCHAR(100)` | Ya | `NULL` | - | Token sesi remember me |
-| `created_at` | `TIMESTAMP` | Ya | `NULL` | - | Waktu dibuat |
-| `updated_at` | `TIMESTAMP` | Ya | `NULL` | - | Waktu diperbarui |
+| `id` | `BIGINT UNSIGNED` | No | Auto Increment | `PRIMARY KEY` | Unique user identifier |
+| `name` | `VARCHAR(255)` | No | - | - | User full name |
+| `email` | `VARCHAR(255)` | No | - | `UNIQUE` (`users_email_unique`) | Login email address |
+| `role` | `ENUM('admin','operator','customer')` | No | `'customer'` | `INDEX` (`users_role_index`) | User role (`App\Enums\UserRole`) |
+| `email_verified_at` | `TIMESTAMP` | Yes | `NULL` | - | Email verification timestamp |
+| `password` | `VARCHAR(255)` | No | - | - | Hashed password (`hashed` cast) |
+| `remember_token` | `VARCHAR(100)` | Yes | `NULL` | - | Session remember-me token |
+| `created_at` | `TIMESTAMP` | Yes | `NULL` | - | Record creation timestamp |
+| `updated_at` | `TIMESTAMP` | Yes | `NULL` | - | Record last update timestamp |
 
-**Relasi Eloquent**: `hasMany` `Shipment` (`customer_id` dan `created_by`), `hasMany` `TrackingEvent` (`created_by`), `hasMany` `ShipmentException` (`created_by`), `hasMany` `Notification`, `hasMany` `AuditLog`, `morphMany` token Sanctum (`HasApiTokens`).
+**Eloquent Relationships**: `hasMany` `Shipment` (`customer_id` and `created_by`), `hasMany` `TrackingEvent` (`created_by`), `hasMany` `ShipmentException` (`created_by`), `hasMany` `Notification`, `hasMany` `AuditLog`, `morphMany` Sanctum tokens (`HasApiTokens`).
 
 ---
 
 ### 1.2 `personal_access_tokens`
-Sumber migrasi: `2026_11_27_194528_create_personal_access_tokens_table.php`
+Migration source: `2026_11_27_194528_create_personal_access_tokens_table.php`
 Model: Laravel Sanctum `Laravel\Sanctum\PersonalAccessToken`
 
-| Kolom | Tipe Data | Nullable | Default | Constraint / Index | Keterangan |
+| Column | Data Type | Nullable | Default | Constraint / Index | Description |
 |---|---|---|---|---|---|
-| `id` | `BIGINT UNSIGNED` | Tidak | Auto Increment | `PRIMARY KEY` | ID token |
-| `tokenable_type` | `VARCHAR(255)` | Tidak | - | Composite `INDEX` (`tokenable_type`, `tokenable_id`) | Class pemilik token (`App\Models\User`) |
-| `tokenable_id` | `BIGINT UNSIGNED` | Tidak | - | Composite `INDEX` (`tokenable_type`, `tokenable_id`) | ID pemilik token |
-| `name` | `TEXT` | Tidak | - | - | Nama device/token |
-| `token` | `VARCHAR(64)` | Tidak | - | `UNIQUE` | Hash SHA-256 token API |
-| `abilities` | `TEXT` | Ya | `NULL` | - | Hak akses token |
-| `last_used_at` | `TIMESTAMP` | Ya | `NULL` | - | Waktu terakhir token dipakai |
-| `expires_at` | `TIMESTAMP` | Ya | `NULL` | `INDEX` | Waktu kedaluwarsa token |
-| `created_at` | `TIMESTAMP` | Ya | `NULL` | - | Waktu dibuat |
-| `updated_at` | `TIMESTAMP` | Ya | `NULL` | - | Waktu diperbarui |
+| `id` | `BIGINT UNSIGNED` | No | Auto Increment | `PRIMARY KEY` | Token identifier |
+| `tokenable_type` | `VARCHAR(255)` | No | - | Composite `INDEX` (`tokenable_type`, `tokenable_id`) | Token owner model class (`App\Models\User`) |
+| `tokenable_id` | `BIGINT UNSIGNED` | No | - | Composite `INDEX` (`tokenable_type`, `tokenable_id`) | Token owner user ID |
+| `name` | `TEXT` | No | - | - | Device or token label |
+| `token` | `VARCHAR(64)` | No | - | `UNIQUE` | SHA-256 hash of API token |
+| `abilities` | `TEXT` | Yes | `NULL` | - | Token permission scopes |
+| `last_used_at` | `TIMESTAMP` | Yes | `NULL` | - | Timestamp when token was last used |
+| `expires_at` | `TIMESTAMP` | Yes | `NULL` | `INDEX` | Token expiration timestamp |
+| `created_at` | `TIMESTAMP` | Yes | `NULL` | - | Record creation timestamp |
+| `updated_at` | `TIMESTAMP` | Yes | `NULL` | - | Record last update timestamp |
 
 ---
 
 ### 1.3 `carriers`
-Sumber migrasi: `2026_11_27_200002_create_carriers_table.php`
+Migration source: `2026_11_27_200002_create_carriers_table.php`
 Model: `App\Models\Carrier`
 
-| Kolom | Tipe Data | Nullable | Default | Constraint / Index | Keterangan |
+| Column | Data Type | Nullable | Default | Constraint / Index | Description |
 |---|---|---|---|---|---|
-| `id` | `BIGINT UNSIGNED` | Tidak | Auto Increment | `PRIMARY KEY` | ID carrier |
-| `name` | `VARCHAR(255)` | Tidak | - | - | Nama perusahaan pengangkut |
-| `code` | `VARCHAR(50)` | Tidak | - | `UNIQUE` (`carriers_code_unique`) | Kode unik carrier (mis. `MAEU`) |
-| `contact_email` | `VARCHAR(255)` | Tidak | - | - | Email kontak operasional carrier |
-| `is_active` | `TINYINT(1)` | Tidak | `1` | `INDEX` (`carriers_is_active_index`) | Status aktif carrier |
-| `created_at` | `TIMESTAMP` | Ya | `NULL` | - | Waktu dibuat |
-| `updated_at` | `TIMESTAMP` | Ya | `NULL` | - | Waktu diperbarui |
+| `id` | `BIGINT UNSIGNED` | No | Auto Increment | `PRIMARY KEY` | Carrier identifier |
+| `name` | `VARCHAR(255)` | No | - | - | Carrier company name |
+| `code` | `VARCHAR(50)` | No | - | `UNIQUE` (`carriers_code_unique`) | Unique carrier code (e.g., `MAEU`, `NOL`) |
+| `contact_email` | `VARCHAR(255)` | No | - | - | Carrier operations contact email |
+| `is_active` | `TINYINT(1)` | No | `1` | `INDEX` (`carriers_is_active_index`) | Whether the carrier is active |
+| `created_at` | `TIMESTAMP` | Yes | `NULL` | - | Record creation timestamp |
+| `updated_at` | `TIMESTAMP` | Yes | `NULL` | - | Record last update timestamp |
 
-**Relasi Eloquent**: `hasMany` `Shipment`.
+**Eloquent Relationships**: `hasMany` `Shipment`.
 
 ---
 
 ### 1.4 `locations`
-Sumber migrasi: `2026_11_27_200003_create_locations_table.php`
+Migration source: `2026_11_27_200003_create_locations_table.php`
 Model: `App\Models\Location`
 
-| Kolom | Tipe Data | Nullable | Default | Constraint / Index | Keterangan |
+| Column | Data Type | Nullable | Default | Constraint / Index | Description |
 |---|---|---|---|---|---|
-| `id` | `BIGINT UNSIGNED` | Tidak | Auto Increment | `PRIMARY KEY` | ID lokasi / pelabuhan / hub |
-| `name` | `VARCHAR(255)` | Tidak | - | - | Nama lokasi/pelabuhan |
-| `city` | `VARCHAR(255)` | Tidak | - | - | Nama kota |
-| `country` | `VARCHAR(255)` | Tidak | - | - | Nama negara |
-| `latitude` | `DECIMAL(10,7)` | Tidak | - | - | Garis lintang (`-90` s.d. `90`) |
-| `longitude` | `DECIMAL(10,7)` | Tidak | - | - | Garis bujur (`-180` s.d. `180`) |
-| `created_at` | `TIMESTAMP` | Ya | `NULL` | - | Waktu dibuat |
-| `updated_at` | `TIMESTAMP` | Ya | `NULL` | - | Waktu diperbarui |
+| `id` | `BIGINT UNSIGNED` | No | Auto Increment | `PRIMARY KEY` | Location / port / hub identifier |
+| `name` | `VARCHAR(255)` | No | - | - | Location or port name |
+| `city` | `VARCHAR(255)` | No | - | - | City name |
+| `country` | `VARCHAR(255)` | No | - | - | Country name |
+| `latitude` | `DECIMAL(10,7)` | No | - | - | Latitude coordinate (`-90` to `90`) |
+| `longitude` | `DECIMAL(10,7)` | No | - | - | Longitude coordinate (`-180` to `180`) |
+| `created_at` | `TIMESTAMP` | Yes | `NULL` | - | Record creation timestamp |
+| `updated_at` | `TIMESTAMP` | Yes | `NULL` | - | Record last update timestamp |
 
-**Relasi Eloquent**: `hasMany` `Shipment` (`origin_id` dan `destination_id`), `hasMany` `TrackingEvent`.
+**Eloquent Relationships**: `hasMany` `Shipment` (`origin_id` and `destination_id`), `hasMany` `TrackingEvent`.
 
 ---
 
 ### 1.5 `shipments`
-Sumber migrasi: `2026_11_27_200004_create_shipments_table.php`
+Migration source: `2026_11_27_200004_create_shipments_table.php`
 Model: `App\Models\Shipment`
 
-| Kolom | Tipe Data | Nullable | Default | Constraint / Index | Keterangan |
+| Column | Data Type | Nullable | Default | Constraint / Index | Description |
 |---|---|---|---|---|---|
-| `id` | `BIGINT UNSIGNED` | Tidak | Auto Increment | `PRIMARY KEY` | ID pengiriman |
-| `shipment_number` | `VARCHAR(50)` | Tidak | - | `UNIQUE` (`shipments_shipment_number_unique`) | Nomor resi unik (format `CT-YYYYMMDD-XXXXXX`) |
-| `customer_id` | `BIGINT UNSIGNED` | Tidak | - | `FK -> users(id) ON DELETE RESTRICT`, `INDEX` | Pelanggan pemilik shipment |
-| `carrier_id` | `BIGINT UNSIGNED` | Tidak | - | `FK -> carriers(id) ON DELETE RESTRICT`, `INDEX` | Carrier pengangkut |
-| `origin_id` | `BIGINT UNSIGNED` | Tidak | - | `FK -> locations(id) ON DELETE RESTRICT`, `INDEX` | Lokasi asal |
-| `destination_id` | `BIGINT UNSIGNED` | Tidak | - | `FK -> locations(id) ON DELETE RESTRICT`, `INDEX` | Lokasi tujuan |
-| `cargo_type` | `VARCHAR(100)` | Tidak | - | - | Jenis kargo |
-| `weight_kg` | `DECIMAL(10,2)` | Tidak | - | - | Berat total dalam kilogram |
-| `volume_cbm` | `DECIMAL(10,2)` | Tidak | - | - | Volume dalam kubik meter (CBM) |
-| `expected_departure` | `DATETIME` | Tidak | - | - | Jadwal keberangkatan yang diharapkan |
-| `expected_arrival` | `DATETIME` | Tidak | - | `INDEX` (`shipments_expected_arrival_index`) | Jadwal kedatangan yang diharapkan |
-| `estimated_arrival` | `DATETIME` | Ya | `NULL` | - | Perkiraan kedatangan terkini (ETA) |
-| `actual_arrival` | `DATETIME` | Ya | `NULL` | - | Waktu tiba aktual (diisi saat `DELIVERED`) |
-| `current_status` | `ENUM('CREATED','BOOKED','PICKED_UP','IN_TRANSIT','DELIVERED','CANCELLED')` | Tidak | `'CREATED'` | `INDEX` (`shipments_current_status_index`) | Status pengiriman terkini (`App\Enums\ShipmentStatus`) |
-| `is_delayed` | `TINYINT(1)` | Tidak | `0` | `INDEX` (`shipments_is_delayed_index`) | Penanda keterlambatan (`estimated_arrival > expected_arrival`) |
-| `delay_hours` | `DECIMAL(8,2)` | Ya | `NULL` | - | Selisih keterlambatan dalam jam |
-| `delay_severity` | `ENUM('LOW','MEDIUM','HIGH')` | Ya | `NULL` | - | Tingkat keparahan delay (`App\Enums\Severity`) |
-| `created_by` | `BIGINT UNSIGNED` | Tidak | - | `FK -> users(id) ON DELETE RESTRICT`, `INDEX` | Pembuat record shipment |
-| `created_at` | `TIMESTAMP` | Ya | `NULL` | - | Waktu dibuat |
-| `updated_at` | `TIMESTAMP` | Ya | `NULL` | - | Waktu diperbarui |
+| `id` | `BIGINT UNSIGNED` | No | Auto Increment | `PRIMARY KEY` | Shipment identifier |
+| `shipment_number` | `VARCHAR(50)` | No | - | `UNIQUE` (`shipments_shipment_number_unique`) | Unique tracking number (format `CT-YYYYMMDD-XXXXXX`) |
+| `customer_id` | `BIGINT UNSIGNED` | No | - | `FK -> users(id) ON DELETE RESTRICT`, `INDEX` | Customer who owns the shipment |
+| `carrier_id` | `BIGINT UNSIGNED` | No | - | `FK -> carriers(id) ON DELETE RESTRICT`, `INDEX` | Assigned carrier |
+| `origin_id` | `BIGINT UNSIGNED` | No | - | `FK -> locations(id) ON DELETE RESTRICT`, `INDEX` | Origin location |
+| `destination_id` | `BIGINT UNSIGNED` | No | - | `FK -> locations(id) ON DELETE RESTRICT`, `INDEX` | Destination location |
+| `cargo_type` | `VARCHAR(100)` | No | - | - | Cargo category or description |
+| `weight_kg` | `DECIMAL(10,2)` | No | - | - | Total cargo weight in kilograms |
+| `volume_cbm` | `DECIMAL(10,2)` | No | - | - | Total cargo volume in cubic meters (CBM) |
+| `expected_departure` | `DATETIME` | No | - | - | Planned departure timestamp |
+| `expected_arrival` | `DATETIME` | No | - | `INDEX` (`shipments_expected_arrival_index`) | Planned arrival timestamp |
+| `estimated_arrival` | `DATETIME` | Yes | `NULL` | - | Current estimated time of arrival (ETA) |
+| `actual_arrival` | `DATETIME` | Yes | `NULL` | - | Actual delivery timestamp (set on `DELIVERED`) |
+| `current_status` | `ENUM('CREATED','BOOKED','PICKED_UP','IN_TRANSIT','DELIVERED','CANCELLED')` | No | `'CREATED'` | `INDEX` (`shipments_current_status_index`) | Current lifecycle status (`App\Enums\ShipmentStatus`) |
+| `is_delayed` | `TINYINT(1)` | No | `0` | `INDEX` (`shipments_is_delayed_index`) | Delay flag (`estimated_arrival` or `actual_arrival` > `expected_arrival`) |
+| `delay_hours` | `DECIMAL(8,2)` | Yes | `NULL` | - | Delay duration in hours |
+| `delay_severity` | `ENUM('LOW','MEDIUM','HIGH')` | Yes | `NULL` | - | Calculated delay severity (`App\Enums\Severity`) |
+| `created_by` | `BIGINT UNSIGNED` | No | - | `FK -> users(id) ON DELETE RESTRICT`, `INDEX` | User who created the shipment record |
+| `created_at` | `TIMESTAMP` | Yes | `NULL` | - | Record creation timestamp |
+| `updated_at` | `TIMESTAMP` | Yes | `NULL` | - | Record last update timestamp |
 
-**Relasi Eloquent**: `belongsTo` `User` (`customer` & `creator`), `belongsTo` `Carrier`, `belongsTo` `Location` (`origin` & `destination`), `hasMany` `ShipmentItem`, `hasMany` `TrackingEvent` (urut kronologis `occurred_at`), `hasMany` `ShipmentException`, `hasMany` `Notification`.
+**Eloquent Relationships**: `belongsTo` `User` (`customer` & `creator`), `belongsTo` `Carrier`, `belongsTo` `Location` (`origin` & `destination`), `hasMany` `ShipmentItem`, `hasMany` `TrackingEvent` (ordered chronologically by `occurred_at`), `hasMany` `ShipmentException`, `hasMany` `Notification`.
 
 ---
 
 ### 1.6 `shipment_items`
-Sumber migrasi: `2026_11_27_200005_create_shipment_items_table.php`
+Migration source: `2026_11_27_200005_create_shipment_items_table.php`
 Model: `App\Models\ShipmentItem`
 
-| Kolom | Tipe Data | Nullable | Default | Constraint / Index | Keterangan |
+| Column | Data Type | Nullable | Default | Constraint / Index | Description |
 |---|---|---|---|---|---|
-| `id` | `BIGINT UNSIGNED` | Tidak | Auto Increment | `PRIMARY KEY` | ID item kargo |
-| `shipment_id` | `BIGINT UNSIGNED` | Tidak | - | `FK -> shipments(id) ON DELETE CASCADE` | Induk shipment |
-| `description` | `VARCHAR(255)` | Tidak | - | - | Deskripsi item muatan |
-| `quantity` | `INT UNSIGNED` | Tidak | - | - | Jumlah unit/koli |
-| `weight_kg` | `DECIMAL(10,2)` | Tidak | - | - | Berat item dalam kg |
-| `created_at` | `TIMESTAMP` | Ya | `NULL` | - | Waktu dibuat |
-| `updated_at` | `TIMESTAMP` | Ya | `NULL` | - | Waktu diperbarui |
+| `id` | `BIGINT UNSIGNED` | No | Auto Increment | `PRIMARY KEY` | Cargo item identifier |
+| `shipment_id` | `BIGINT UNSIGNED` | No | - | `FK -> shipments(id) ON DELETE CASCADE` | Parent shipment reference |
+| `description` | `VARCHAR(255)` | No | - | - | Item description |
+| `quantity` | `INT UNSIGNED` | No | - | - | Number of units or packages |
+| `weight_kg` | `DECIMAL(10,2)` | No | - | - | Item weight in kilograms |
+| `created_at` | `TIMESTAMP` | Yes | `NULL` | - | Record creation timestamp |
+| `updated_at` | `TIMESTAMP` | Yes | `NULL` | - | Record last update timestamp |
 
-**Relasi Eloquent**: `belongsTo` `Shipment`.
+**Eloquent Relationships**: `belongsTo` `Shipment`.
 
 ---
 
 ### 1.7 `tracking_events`
-Sumber migrasi: `2026_11_27_200006_create_tracking_events_table.php`
-Model: `App\Models\TrackingEvent` *(append-only: `updating` dan `deleting` diblokir pada model)*
+Migration source: `2026_11_27_200006_create_tracking_events_table.php`
+Model: `App\Models\TrackingEvent` *(append-only: `updating` and `deleting` are blocked at the model layer)*
 
-| Kolom | Tipe Data | Nullable | Default | Constraint / Index | Keterangan |
+| Column | Data Type | Nullable | Default | Constraint / Index | Description |
 |---|---|---|---|---|---|
-| `id` | `BIGINT UNSIGNED` | Tidak | Auto Increment | `PRIMARY KEY` | ID tracking event |
-| `shipment_id` | `BIGINT UNSIGNED` | Tidak | - | `FK -> shipments(id) ON DELETE RESTRICT`, Composite `INDEX` (`shipment_id`, `occurred_at`) | Shipment terkait |
-| `event_type` | `VARCHAR(50)` | Tidak | - | - | Jenis event (mis. `STATUS_UPDATE`, `CHECKPOINT`, `EXCEPTION`) |
-| `status` | `ENUM('CREATED','BOOKED','PICKED_UP','IN_TRANSIT','DELIVERED','CANCELLED')` | Ya | `NULL` | - | Status pengiriman terkait event (opsional) |
-| `location_id` | `BIGINT UNSIGNED` | Ya | `NULL` | `FK -> locations(id) ON DELETE RESTRICT` | Referensi lokasi master (opsional) |
-| `latitude` | `DECIMAL(10,7)` | Ya | `NULL` | - | Koordinat lintang event |
-| `longitude` | `DECIMAL(10,7)` | Ya | `NULL` | - | Koordinat bujur event |
-| `description` | `TEXT` | Tidak | - | - | Keterangan aktivitas pelacakan |
-| `occurred_at` | `DATETIME` | Tidak | - | Composite `INDEX` (`shipment_id`, `occurred_at`) | Waktu terjadinya event |
-| `is_exception` | `TINYINT(1)` | Tidak | `0` | - | Menandakan apakah event merupakan kendala/exception |
-| `created_by` | `BIGINT UNSIGNED` | Tidak | - | `FK -> users(id) ON DELETE RESTRICT` | Operator/admin pencatat event |
-| `created_at` | `TIMESTAMP` | Ya | `NULL` | - | Waktu dibuat |
-| `updated_at` | `TIMESTAMP` | Ya | `NULL` | - | Waktu diperbarui (tidak berubah karena append-only) |
+| `id` | `BIGINT UNSIGNED` | No | Auto Increment | `PRIMARY KEY` | Tracking event identifier |
+| `shipment_id` | `BIGINT UNSIGNED` | No | - | `FK -> shipments(id) ON DELETE RESTRICT`, Composite `INDEX` (`shipment_id`, `occurred_at`) | Associated shipment |
+| `event_type` | `VARCHAR(50)` | No | - | - | Event category (e.g., `STATUS_UPDATE`, `CHECKPOINT`, `EXCEPTION`) |
+| `status` | `ENUM('CREATED','BOOKED','PICKED_UP','IN_TRANSIT','DELIVERED','CANCELLED')` | Yes | `NULL` | - | Optional shipment status associated with the event |
+| `location_id` | `BIGINT UNSIGNED` | Yes | `NULL` | `FK -> locations(id) ON DELETE RESTRICT` | Optional reference to a master location |
+| `latitude` | `DECIMAL(10,7)` | Yes | `NULL` | - | Event latitude coordinate |
+| `longitude` | `DECIMAL(10,7)` | Yes | `NULL` | - | Event longitude coordinate |
+| `description` | `TEXT` | No | - | - | Tracking milestone details |
+| `occurred_at` | `DATETIME` | No | - | Composite `INDEX` (`shipment_id`, `occurred_at`) | Timestamp when the event occurred |
+| `is_exception` | `TINYINT(1)` | No | `0` | - | Indicates whether the event represents an exception |
+| `created_by` | `BIGINT UNSIGNED` | No | - | `FK -> users(id) ON DELETE RESTRICT` | Admin or operator who recorded the event |
+| `created_at` | `TIMESTAMP` | Yes | `NULL` | - | Record creation timestamp |
+| `updated_at` | `TIMESTAMP` | Yes | `NULL` | - | Last update timestamp (unchanged due to append-only rule) |
 
-**Relasi Eloquent**: `belongsTo` `Shipment`, `belongsTo` `Location`, `belongsTo` `User` (`creator`).
+**Eloquent Relationships**: `belongsTo` `Shipment`, `belongsTo` `Location`, `belongsTo` `User` (`creator`).
 
 ---
 
 ### 1.8 `shipment_exceptions`
-Sumber migrasi: `2026_11_27_200007_create_shipment_exceptions_table.php`
-Model: `App\Models\ShipmentException` *(penghapusan diblokir; field historis immutable; hanya transisi status `OPEN -> INVESTIGATING -> RESOLVED`)*
+Migration source: `2026_11_27_200007_create_shipment_exceptions_table.php`
+Model: `App\Models\ShipmentException` *(deletion blocked; historical fields immutable; status transitions restricted to `OPEN -> INVESTIGATING -> RESOLVED`)*
 
-| Kolom | Tipe Data | Nullable | Default | Constraint / Index | Keterangan |
+| Column | Data Type | Nullable | Default | Constraint / Index | Description |
 |---|---|---|---|---|---|
-| `id` | `BIGINT UNSIGNED` | Tidak | Auto Increment | `PRIMARY KEY` | ID exception |
-| `shipment_id` | `BIGINT UNSIGNED` | Tidak | - | `FK -> shipments(id) ON DELETE RESTRICT`, Composite `INDEX` (`shipment_id`, `status`) | Shipment yang mengalami kendala |
-| `type` | `ENUM('CUSTOMS_HOLD','WEATHER_DELAY','PORT_CONGESTION','DAMAGED','MISROUTED','DOCUMENTATION_ISSUE')` | Tidak | - | - | Kategori kendala (`App\Enums\ExceptionType`) |
-| `severity` | `ENUM('LOW','MEDIUM','HIGH')` | Tidak | - | - | Tingkat keparahan (`App\Enums\Severity`) |
-| `status` | `ENUM('OPEN','INVESTIGATING','RESOLVED')` | Tidak | `'OPEN'` | `INDEX` (`shipment_exceptions_status_index`), Composite `INDEX` (`shipment_id`, `status`) | Status penanganan (`App\Enums\ExceptionStatus`) |
-| `description` | `TEXT` | Tidak | - | - | Penjelasan kendala |
-| `detected_at` | `DATETIME` | Tidak | - | - | Waktu kendala terdeteksi |
-| `resolved_at` | `DATETIME` | Ya | `NULL` | - | Waktu kendala selesai (`RESOLVED`) |
-| `created_by` | `BIGINT UNSIGNED` | Tidak | - | `FK -> users(id) ON DELETE RESTRICT` | Operator/admin pelapor |
-| `created_at` | `TIMESTAMP` | Ya | `NULL` | - | Waktu dibuat |
-| `updated_at` | `TIMESTAMP` | Ya | `NULL` | - | Waktu diperbarui |
+| `id` | `BIGINT UNSIGNED` | No | Auto Increment | `PRIMARY KEY` | Exception identifier |
+| `shipment_id` | `BIGINT UNSIGNED` | No | - | `FK -> shipments(id) ON DELETE RESTRICT`, Composite `INDEX` (`shipment_id`, `status`) | Affected shipment |
+| `type` | `ENUM('CUSTOMS_HOLD','WEATHER_DELAY','PORT_CONGESTION','DAMAGED','MISROUTED','DOCUMENTATION_ISSUE')` | No | - | - | Exception classification (`App\Enums\ExceptionType`) |
+| `severity` | `ENUM('LOW','MEDIUM','HIGH')` | No | - | - | Exception severity (`App\Enums\Severity`) |
+| `status` | `ENUM('OPEN','INVESTIGATING','RESOLVED')` | No | `'OPEN'` | `INDEX` (`shipment_exceptions_status_index`), Composite `INDEX` (`shipment_id`, `status`) | Workflow resolution status (`App\Enums\ExceptionStatus`) |
+| `description` | `TEXT` | No | - | - | Detailed description of the issue |
+| `detected_at` | `DATETIME` | No | - | - | Timestamp when the exception was detected |
+| `resolved_at` | `DATETIME` | Yes | `NULL` | - | Timestamp when the exception was marked `RESOLVED` |
+| `created_by` | `BIGINT UNSIGNED` | No | - | `FK -> users(id) ON DELETE RESTRICT` | Admin or operator who reported the exception |
+| `created_at` | `TIMESTAMP` | Yes | `NULL` | - | Record creation timestamp |
+| `updated_at` | `TIMESTAMP` | Yes | `NULL` | - | Record last update timestamp |
 
-**Relasi Eloquent**: `belongsTo` `Shipment`, `belongsTo` `User` (`creator`).
+**Eloquent Relationships**: `belongsTo` `Shipment`, `belongsTo` `User` (`creator`).
 
 ---
 
 ### 1.9 `notifications`
-Sumber migrasi: `2026_11_27_200008_create_notifications_table.php`
+Migration source: `2026_11_27_200008_create_notifications_table.php`
 Model: `App\Models\Notification`
 
-| Kolom | Tipe Data | Nullable | Default | Constraint / Index | Keterangan |
+| Column | Data Type | Nullable | Default | Constraint / Index | Description |
 |---|---|---|---|---|---|
-| `id` | `BIGINT UNSIGNED` | Tidak | Auto Increment | `PRIMARY KEY` | ID notifikasi |
-| `user_id` | `BIGINT UNSIGNED` | Tidak | - | `FK -> users(id) ON DELETE CASCADE`, Composite `INDEX` (`user_id`, `read_at`) | Penerima notifikasi |
-| `shipment_id` | `BIGINT UNSIGNED` | Ya | `NULL` | `FK -> shipments(id) ON DELETE SET NULL` | Referensi shipment terkait |
-| `type` | `VARCHAR(60)` | Tidak | - | - | Jenis notifikasi |
-| `message` | `TEXT` | Tidak | - | - | Isi pesan notifikasi |
-| `read_at` | `DATETIME` | Ya | `NULL` | Composite `INDEX` (`user_id`, `read_at`) | Waktu notifikasi dibaca |
-| `created_at` | `TIMESTAMP` | Ya | `NULL` | - | Waktu dibuat |
-| `updated_at` | `TIMESTAMP` | Ya | `NULL` | - | Waktu diperbarui |
+| `id` | `BIGINT UNSIGNED` | No | Auto Increment | `PRIMARY KEY` | Notification identifier |
+| `user_id` | `BIGINT UNSIGNED` | No | - | `FK -> users(id) ON DELETE CASCADE`, Composite `INDEX` (`user_id`, `read_at`) | Recipient user |
+| `shipment_id` | `BIGINT UNSIGNED` | Yes | `NULL` | `FK -> shipments(id) ON DELETE SET NULL` | Related shipment reference |
+| `type` | `VARCHAR(60)` | No | - | - | Notification type identifier |
+| `message` | `TEXT` | No | - | - | Notification message text |
+| `read_at` | `DATETIME` | Yes | `NULL` | Composite `INDEX` (`user_id`, `read_at`) | Timestamp when marked as read (`NULL` if unread) |
+| `created_at` | `TIMESTAMP` | Yes | `NULL` | - | Record creation timestamp |
+| `updated_at` | `TIMESTAMP` | Yes | `NULL` | - | Record last update timestamp |
 
-**Relasi Eloquent**: `belongsTo` `User`, `belongsTo` `Shipment`.
+**Eloquent Relationships**: `belongsTo` `User`, `belongsTo` `Shipment`.
 
 ---
 
 ### 1.10 `audit_logs`
-Sumber migrasi: `2026_11_27_200009_create_audit_logs_table.php`
+Migration source: `2026_11_27_200009_create_audit_logs_table.php`
 Model: `App\Models\AuditLog` *(`UPDATED_AT = null`)*
 
-| Kolom | Tipe Data | Nullable | Default | Constraint / Index | Keterangan |
+| Column | Data Type | Nullable | Default | Constraint / Index | Description |
 |---|---|---|---|---|---|
-| `id` | `BIGINT UNSIGNED` | Tidak | Auto Increment | `PRIMARY KEY` | ID audit log |
-| `user_id` | `BIGINT UNSIGNED` | Ya | `NULL` | `FK -> users(id) ON DELETE SET NULL` | Aktor pengguna |
-| `action` | `VARCHAR(100)` | Tidak | - | - | Nama aksi (mis. `shipment.created`) |
-| `entity_type` | `VARCHAR(100)` | Tidak | - | Composite `INDEX` (`entity_type`, `entity_id`) | Nama kelas/entitas |
-| `entity_id` | `BIGINT UNSIGNED` | Ya | `NULL` | Composite `INDEX` (`entity_type`, `entity_id`) | ID record entitas |
-| `old_values` | `JSON` | Ya | `NULL` | - | Nilai sebelum perubahan |
-| `new_values` | `JSON` | Ya | `NULL` | - | Nilai sesudah perubahan |
-| `ip_address` | `VARCHAR(45)` | Ya | `NULL` | - | Alamat IP aktor (IPv4/IPv6) |
-| `created_at` | `TIMESTAMP` | Tidak | `CURRENT_TIMESTAMP` | `INDEX` (`audit_logs_created_at_index`) | Waktu pencatatan log |
+| `id` | `BIGINT UNSIGNED` | No | Auto Increment | `PRIMARY KEY` | Audit log identifier |
+| `user_id` | `BIGINT UNSIGNED` | Yes | `NULL` | `FK -> users(id) ON DELETE SET NULL` | Acting user (`NULL` if user is removed or system action) |
+| `action` | `VARCHAR(100)` | No | - | - | Recorded action name (e.g., `exception.created`, `exception.status_updated`) |
+| `entity_type` | `VARCHAR(100)` | No | - | Composite `INDEX` (`entity_type`, `entity_id`) | Target model or entity type name |
+| `entity_id` | `BIGINT UNSIGNED` | Yes | `NULL` | Composite `INDEX` (`entity_type`, `entity_id`) | Target entity record ID |
+| `old_values` | `JSON` | Yes | `NULL` | - | Previous state snapshot before the change |
+| `new_values` | `JSON` | Yes | `NULL` | - | New state snapshot after the change |
+| `ip_address` | `VARCHAR(45)` | Yes | `NULL` | - | Actor IP address (IPv4/IPv6) |
+| `created_at` | `TIMESTAMP` | No | `CURRENT_TIMESTAMP` | `INDEX` (`audit_logs_created_at_index`) | Timestamp when the audit entry was recorded |
 
-**Relasi Eloquent**: `belongsTo` `User`.
+**Eloquent Relationships**: `belongsTo` `User`.
 
 ---
 
-## 2. Tabel Infrastruktur Bawaan Laravel
+## 2. Laravel Default Infrastructure Tables
 
 1. **`password_reset_tokens`** (`0001_01_01_000000_create_users_table.php`): `email` (`VARCHAR(255) PK`), `token` (`VARCHAR(255)`), `created_at` (`TIMESTAMP NULL`).
 2. **`sessions`** (`0001_01_01_000000_create_users_table.php`): `id` (`VARCHAR(255) PK`), `user_id` (`BIGINT UNSIGNED NULL INDEX`), `ip_address` (`VARCHAR(45) NULL`), `user_agent` (`TEXT NULL`), `payload` (`LONGTEXT`), `last_activity` (`INT INDEX`).
