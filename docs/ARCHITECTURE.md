@@ -219,8 +219,9 @@ flowchart TD
   - `TrackingEvent::booted()` throws `DomainException` on `updating` and `deleting`.
   - `ShipmentException::booted()` throws `DomainException` on `deleting`, prevents edits to historical fields (`shipment_id`, `type`, `severity`, `description`, `detected_at`, `created_by`, and `resolved_at` once set), and enforces `ExceptionStatus::canTransitionTo()`.
 - **Seeders (`database/seeders/`)**:
-  - `UserSeeder` (called by `DatabaseSeeder` in non-production environments) creates 3 base demo users via `firstOrCreate`.
-  - `DemoDataSeeder` idempotently seeds 5 demo users, 4 synthetic carriers, 9 real ports, and 16 Southeast Asia -> Europe shipments (`CT-DEMO-0001` through `CT-DEMO-0016`) using `TrackingService` and `ExceptionService`, and supports production demo seeding via `php artisan db:seed --class=DemoDataSeeder --force`.
+  - `DatabaseSeeder` (non-production only; skips when `APP_ENV=production`) calls `UserSeeder` and `DemoDataSeeder` so `php artisan db:seed` or `php artisan migrate:fresh --seed` populates a complete local/testing dataset.
+  - `UserSeeder` (non-production only) creates the 3 base demo users via `firstOrCreate`.
+  - `DemoDataSeeder` idempotently seeds 5 demo users, 4 synthetic carriers, 9 real ports, and 16 Southeast Asia -> Europe shipments (`CT-DEMO-0001` through `CT-DEMO-0016`) using `TrackingService` and `ExceptionService`, and supports explicit production demo seeding via `php artisan db:seed --class=DemoDataSeeder --force`.
 - **Deployment**: Running in production on **Railway** connected to a managed **MySQL** database, alongside additive schema migrations in `database/migrations/`.
 
 ---

@@ -100,10 +100,11 @@ Verified against `composer.json`, `package.json`, Blade templates, and the deplo
    php artisan key:generate
    ```
 3. Configure `.env` with your MySQL credentials (`DB_CONNECTION=mysql`, `DB_HOST`, `DB_PORT`, `DB_DATABASE`, `DB_USERNAME`, `DB_PASSWORD`) and scenario settings (`DELAY_THRESHOLD_HOURS`, `ROUTE_FOCUS`, `MAIN_EXCEPTION`, `CARGOTRACE_KPI`).
-4. Run additive database migrations:
+4. Run additive database migrations (for a fresh local development database, you can also append `--seed` to run `DatabaseSeeder`):
    ```powershell
    php artisan migrate
    ```
+   *(On a fresh local database: `php artisan migrate:fresh --seed` — never run `migrate:fresh` against a database whose data you want to keep.)*
 5. Start the application locally:
    ```powershell
    php artisan serve
@@ -116,17 +117,22 @@ Verified against `composer.json`, `package.json`, Blade templates, and the deplo
 
 ## 6. Seeders & Demo Accounts
 
-CargoTrace includes two idempotent seeders using `firstOrCreate`:
+CargoTrace separates local/testing default seeding from explicit production-demo seeding, while keeping every seeder idempotent via `firstOrCreate`:
 
-1. **`DatabaseSeeder` / `UserSeeder`** (local/testing only; automatically skips when `APP_ENV=production`):
+1. **`DatabaseSeeder`** (local/testing only; automatically skips when `APP_ENV=production`):
    ```powershell
    php artisan db:seed
+   # or on a fresh local database:
+   php artisan migrate:fresh --seed
    ```
-2. **`DemoDataSeeder`** (idempotent Southeast Asia -> Europe demo dataset; allowed in production when invoked explicitly):
+   Calls `UserSeeder` (3 base role accounts) followed by `DemoDataSeeder` (full synthetic dataset) in non-production environments only.
+2. **`UserSeeder`** (local/testing only; automatically skips when `APP_ENV=production`):
+   Creates the 3 base demo users (`admin@cargotrace.test`, `operator@cargotrace.test`, `customer@cargotrace.test`) without creating carriers, locations, or shipments. Can be invoked alone via `php artisan db:seed --class=UserSeeder`.
+3. **`DemoDataSeeder`** (idempotent Southeast Asia -> Europe demo dataset; allowed in production when invoked explicitly):
    ```powershell
    php artisan db:seed --class=DemoDataSeeder --force
    ```
-   `DemoDataSeeder` creates 5 demo user accounts, 4 synthetic carriers (`NOL`, `SFC`, `AUM`, `HCL`), 9 real maritime ports (`SIN`, `JKT`, `PKG`, `LCH`, `CMB`, `PSD`, `RTM`, `HAM`, `ANR`), and 16 synthetic shipments (`CT-DEMO-0001` through `CT-DEMO-0016`) along with tracking timelines, exceptions, notifications, and audit logs generated through `TrackingService` and `ExceptionService`.
+   Creates 5 demo user accounts, 4 synthetic carriers (`NOL`, `SFC`, `AUM`, `HCL`), 9 real maritime ports (`SIN`, `JKT`, `PKG`, `LCH`, `CMB`, `PSD`, `RTM`, `HAM`, `ANR`), and 16 synthetic shipments (`CT-DEMO-0001` through `CT-DEMO-0016`) along with tracking timelines, exceptions, notifications, and audit logs generated through `TrackingService` and `ExceptionService`. Existing records keyed by email, carrier code, location name, or shipment number are skipped so re-running never duplicates data.
 
 | Role | Email | Notes |
 |---|---|---|
@@ -191,7 +197,7 @@ php artisan test
 ```
 
 Verified full-suite result (recorded in [docs/TEST_RESULTS.md](docs/TEST_RESULTS.md)):
-- **140 tests passed, 595 assertions, 0 failures** across 16 Feature test suites (`tests/Feature/`) and 3 Unit test suites (`tests/Unit/`).
+- **143 tests passed, 616 assertions, 0 failures** across 17 Feature test suites (`tests/Feature/`) and 3 Unit test suites (`tests/Unit/`).
 
 ---
 
