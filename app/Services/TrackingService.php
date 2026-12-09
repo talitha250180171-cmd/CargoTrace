@@ -13,7 +13,8 @@ use Illuminate\Validation\ValidationException;
 class TrackingService
 {
     public function __construct(
-        private readonly EtaService $etaService
+        private readonly EtaService $etaService,
+        private readonly AuditLogService $auditLogs
     ) {
     }
 
@@ -82,6 +83,10 @@ class TrackingService
                 'created_by' => $actor->id,
             ]);
 
+            $previousStatus = $lockedShipment->current_status instanceof ShipmentStatus
+                ? $lockedShipment->current_status->value
+                : (string) $lockedShipment->current_status;
+
             if ($newStatus !== null) {
                 $lockedShipment->current_status = $newStatus;
 
@@ -95,6 +100,36 @@ class TrackingService
 
             // Recalculate delay using the latest ETA or actual arrival.
             $this->etaService->calculateAndUpdate($lockedShipment);
+
+            $this->auditLogs->record(
+                $actor,
+                'TRACKING_EVENT_ADDED',
+                TrackingEvent::class,
+                $event->id,
+                null,
+                [
+                    'shipment_id' => $lockedShipment->id,
+                    'event_type' => $event->event_type,
+                    'status' => $newStatus?->value,
+                    'location_id' => $event->location_id,
+                    'occurred_at' => $event->occurred_at?->toISOString(),
+                    'is_exception' => (bool) $event->is_exception,
+                ]
+            );
+
+            if ($newStatus !== null) {
+                $this->auditLogs->record(
+                    $actor,
+                    'SHIPMENT_STATUS_CHANGED',
+                    Shipment::class,
+                    $lockedShipment->id,
+                    ['current_status' => $previousStatus],
+                    [
+                        'current_status' => $newStatus->value,
+                        'actual_arrival' => $lockedShipment->actual_arrival?->toISOString(),
+                    ]
+                );
+            }
 
             return $event->load(['location', 'creator']);
         });

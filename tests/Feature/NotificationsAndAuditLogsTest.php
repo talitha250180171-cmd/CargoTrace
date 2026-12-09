@@ -4,12 +4,21 @@ namespace Tests\Feature;
 
 use App\Enums\ExceptionType;
 use App\Enums\Severity;
+use App\Enums\ShipmentStatus;
 use App\Enums\UserRole;
 use App\Models\AuditLog;
+use App\Models\Carrier;
+use App\Models\Location;
 use App\Models\Notification;
 use App\Models\Shipment;
 use App\Models\User;
+use App\Services\AuditLogService;
+use App\Services\CarrierService;
+use App\Services\EtaService;
 use App\Services\ExceptionService;
+use App\Services\LocationService;
+use App\Services\ShipmentService;
+use App\Services\TrackingService;
 use DomainException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Gate;
@@ -164,5 +173,147 @@ class NotificationsAndAuditLogsTest extends TestCase
 
         $this->expectException(DomainException::class);
         $log->update(['action' => 'TAMPERED_ACTION']);
+    }
+
+    public function test_delay_notifications_are_created_once_for_owner_and_operators_only(): void
+    {
+        config()->set('cargotrace.scenario.delay_threshold_hours', 12);
+
+        $operator = User::factory()->operator()->create();
+        $customerOwner = User::factory()->create(['role' => UserRole::CUSTOMER]);
+        $otherCustomer = User::factory()->create(['role' => UserRole::CUSTOMER]);
+        $admin = User::factory()->admin()->create();
+
+        $expected = now()->addDays(5)->startOfMinute();
+        $shipment = $this->makeShipment($customerOwner, $operator, [
+            'expected_arrival' => $expected,
+            'estimated_arrival' => $expected->copy()->addHours(15),
+        ]);
+
+        // Threshold-meeting delay triggers SHIPMENT_DELAYED for owner and operators.
+        $etaService = app(EtaService::class);
+        $etaService->calculateAndUpdate($shipment);
+
+        $this->assertSame(1, Notification::where('user_id', $customerOwner->id)->where('type', 'SHIPMENT_DELAYED')->count());
+        $this->assertSame(1, Notification::where('user_id', $operator->id)->where('type', 'SHIPMENT_DELAYED')->count());
+        $this->assertSame(0, Notification::where('user_id', $otherCustomer->id)->count());
+        $this->assertSame(0, Notification::where('user_id', $admin->id)->where('type', 'SHIPMENT_DELAYED')->count());
+
+        // Repeating calculation with the exact same delay condition does not duplicate notifications.
+        $etaService->calculateAndUpdate($shipment->fresh());
+        $this->assertSame(1, Notification::where('user_id', $customerOwner->id)->where('type', 'SHIPMENT_DELAYED')->count());
+        $this->assertSame(1, Notification::where('user_id', $operator->id)->where('type', 'SHIPMENT_DELAYED')->count());
+
+        // Viewing pages (GET requests) never creates extra notifications.
+        $this->actingAs($customerOwner)->get(route('dashboard'))->assertOk();
+        $this->actingAs($customerOwner)->get(route('shipments.show', $shipment->id))->assertOk();
+        $this->assertSame(1, Notification::where('user_id', $customerOwner->id)->where('type', 'SHIPMENT_DELAYED')->count());
+    }
+
+    public function test_minor_delay_below_threshold_does_not_create_delay_notification(): void
+    {
+        config()->set('cargotrace.scenario.delay_threshold_hours', 12);
+
+        $operator = User::factory()->operator()->create();
+        $customer = User::factory()->create(['role' => UserRole::CUSTOMER]);
+
+        $expected = now()->addDays(5)->startOfMinute();
+        $shipment = $this->makeShipment($customer, $operator, [
+            'expected_arrival' => $expected,
+            'estimated_arrival' => $expected->copy()->addHours(4),
+        ]);
+
+        app(EtaService::class)->calculateAndUpdate($shipment);
+
+        $this->assertSame(0, Notification::where('type', 'SHIPMENT_DELAYED')->count());
+    }
+
+    public function test_broader_audit_logging_records_core_actions_without_secrets(): void
+    {
+        $admin = User::factory()->admin()->create();
+        $operator = User::factory()->operator()->create();
+        $customer = User::factory()->create(['role' => UserRole::CUSTOMER]);
+
+        $this->actingAs($admin);
+
+        $carrier = app(CarrierService::class)->create([
+            'name' => 'Pacific Freight',
+            'code' => 'PFR',
+            'contact_email' => 'ops@pacific.test',
+            'is_active' => true,
+        ]);
+
+        $origin = app(LocationService::class)->create([
+            'name' => 'Port Alpha',
+            'city' => 'Singapore',
+            'country' => 'Singapore',
+            'latitude' => 1.26,
+            'longitude' => 103.82,
+        ]);
+
+        $destination = app(LocationService::class)->create([
+            'name' => 'Port Beta',
+            'city' => 'Rotterdam',
+            'country' => 'Netherlands',
+            'latitude' => 51.92,
+            'longitude' => 4.47,
+        ]);
+
+        $this->actingAs($operator);
+
+        $shipment = app(ShipmentService::class)->create([
+            'customer_id' => $customer->id,
+            'carrier_id' => $carrier->id,
+            'origin_id' => $origin->id,
+            'destination_id' => $destination->id,
+            'cargo_type' => 'Electronics',
+            'weight_kg' => 500,
+            'volume_cbm' => 5,
+            'expected_departure' => now()->subDays(2),
+            'expected_arrival' => now()->addDays(8),
+        ], $operator);
+
+        app(ShipmentService::class)->update($shipment, ['cargo_type' => 'Medical Goods']);
+
+        app(TrackingService::class)->addEvent($shipment->fresh(), [
+            'event_type' => 'STATUS_UPDATE',
+            'status' => ShipmentStatus::BOOKED->value,
+            'location_id' => $origin->id,
+            'description' => 'Booking confirmed.',
+            'occurred_at' => now()->subHour()->toDateTimeString(),
+        ], $operator);
+
+        $this->actingAs($operator)->patch(route('shipments.eta.update', $shipment->id), [
+            'estimated_arrival' => now()->addDays(10)->format('Y-m-d\TH:i'),
+        ])->assertRedirect(route('shipments.show', $shipment->id));
+
+        foreach ([
+            'CARRIER_CREATED',
+            'LOCATION_CREATED',
+            'SHIPMENT_CREATED',
+            'SHIPMENT_UPDATED',
+            'TRACKING_EVENT_ADDED',
+            'SHIPMENT_STATUS_CHANGED',
+            'SHIPMENT_ETA_UPDATED',
+        ] as $expectedAction) {
+            $this->assertDatabaseHas('audit_logs', ['action' => $expectedAction]);
+        }
+
+        // Verify sensitive keys are stripped cleanly by AuditLogService.
+        $secretLog = app(AuditLogService::class)->record(
+            $admin,
+            'USER_TEST_SECRET_CHECK',
+            User::class,
+            $admin->id,
+            ['password' => 'plain-secret', 'token' => 'abc', 'name' => 'Old'],
+            ['password' => 'new-secret', 'api_key' => 'xyz', 'name' => 'New']
+        );
+
+        $this->assertArrayNotHasKey('password', $secretLog->old_values);
+        $this->assertArrayNotHasKey('token', $secretLog->old_values);
+        $this->assertArrayNotHasKey('password', $secretLog->new_values);
+        $this->assertArrayNotHasKey('api_key', $secretLog->new_values);
+        $this->assertSame(['name' => 'Old'], $secretLog->old_values);
+        $this->assertSame(['name' => 'New'], $secretLog->new_values);
     }
 }

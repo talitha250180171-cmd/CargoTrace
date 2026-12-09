@@ -13,6 +13,7 @@ use App\Models\ShipmentException;
 use App\Models\TrackingEvent;
 use App\Services\DashboardService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Laravel\Sanctum\Sanctum;
 use Tests\Concerns\CreatesCargoData;
 use Tests\TestCase;
 
@@ -36,9 +37,9 @@ class DashboardTest extends TestCase
         $response->assertOk()
             ->assertSee('Total Shipments')
             ->assertSee('0.0%')
-            ->assertSee('Belum ada shipment.')
-            ->assertSee('Tidak ada shipment yang terlambat.')
-            ->assertSee('Tidak ada open exception.');
+            ->assertSee('No shipments found.')
+            ->assertSee('No delayed shipments.')
+            ->assertSee('No open exceptions.');
 
         $summary = app(DashboardService::class)->getSummary($admin);
 
@@ -137,7 +138,7 @@ class DashboardTest extends TestCase
             ->assertSee('CT-DASH-003')
             ->assertSee('66.7%')
             ->assertSee('50.0%')
-            ->assertSee('1 melebihi batas 10 jam')
+            ->assertSee('1 exceeding 10h threshold')
             ->assertSee('Custom on-time KPI')
             ->assertSee('shipmentsByStatusChart')
             ->assertSee('shipmentsByCarrierChart');
@@ -261,5 +262,67 @@ class DashboardTest extends TestCase
             ->assertSee('shipmentTrackingMap')
             ->assertSee('Port Klang Hub')
             ->assertSee('3.0005');
+    }
+
+    public function test_dashboard_summary_api_requires_authentication(): void
+    {
+        $this->getJson('/api/dashboard/summary')->assertUnauthorized();
+    }
+
+    public function test_dashboard_summary_api_returns_role_scoped_real_metrics(): void
+    {
+        $operator = $this->makeUser(UserRole::OPERATOR, 'op@api-dash.test');
+        $customerA = $this->makeUser(UserRole::CUSTOMER, 'a@api-dash.test');
+        $customerB = $this->makeUser(UserRole::CUSTOMER, 'b@api-dash.test');
+
+        $shipA = $this->makeShipment($customerA, $operator, [
+            'shipment_number' => 'CT-APIDASH-A',
+            'current_status' => ShipmentStatus::DELIVERED,
+            'is_delayed' => false,
+            'delay_hours' => 0,
+        ]);
+
+        $shipB = $this->makeShipment($customerB, $operator, [
+            'shipment_number' => 'CT-APIDASH-B',
+            'current_status' => ShipmentStatus::IN_TRANSIT,
+            'is_delayed' => true,
+            'delay_hours' => 18,
+            'delay_severity' => Severity::MEDIUM,
+        ]);
+
+        ShipmentException::create([
+            'shipment_id' => $shipB->id,
+            'type' => ExceptionType::CUSTOMS_HOLD,
+            'severity' => Severity::HIGH,
+            'status' => ExceptionStatus::OPEN,
+            'description' => 'Private exception for customer B.',
+            'detected_at' => now()->subHour(),
+            'created_by' => $operator->id,
+        ]);
+
+        Sanctum::actingAs($operator);
+        $this->getJson('/api/dashboard/summary')
+            ->assertOk()
+            ->assertJsonPath('data.stats.total_shipments', 2)
+            ->assertJsonPath('data.stats.open_exceptions', 1)
+            ->assertJsonStructure([
+                'data' => [
+                    'stats' => ['total_shipments', 'in_transit_shipments', 'delivered_shipments', 'delayed_shipments', 'open_exceptions'],
+                    'rates' => ['delay_rate', 'exception_rate', 'on_time_delivery_rate'],
+                    'charts' => ['by_status', 'by_carrier'],
+                    'lists' => ['recent_shipments', 'delayed_shipments', 'open_exceptions'],
+                    'map_shipments',
+                    'scenario',
+                ],
+            ]);
+
+        Sanctum::actingAs($customerA);
+        $this->getJson('/api/dashboard/summary')
+            ->assertOk()
+            ->assertJsonPath('data.stats.total_shipments', 1)
+            ->assertJsonPath('data.stats.open_exceptions', 0)
+            ->assertSee($shipA->shipment_number)
+            ->assertDontSee($shipB->shipment_number)
+            ->assertDontSee('Private exception for customer B.');
     }
 }

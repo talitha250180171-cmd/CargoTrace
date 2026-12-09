@@ -174,4 +174,44 @@ class ExceptionManagementTest extends TestCase
         $this->assertFalse($this->admin->can('delete', $exception));
         $this->assertFalse($this->operator->can('delete', $exception));
     }
+
+    public function test_admin_and_operator_can_view_and_filter_global_exceptions_page(): void
+    {
+        $otherShipment = $this->makeShipment($this->otherCustomer, $this->operator, [
+            'shipment_number' => 'CT-OTHER-999',
+        ]);
+
+        $openCustoms = $this->openException();
+        $highWeather = $this->service->createException($otherShipment, $this->operator, [
+            'type' => ExceptionType::WEATHER_DELAY,
+            'severity' => Severity::HIGH,
+            'description' => 'Severe storm warning in Atlantic corridor.',
+        ]);
+        $this->service->transitionStatus($highWeather, ExceptionStatus::RESOLVED, $this->operator);
+
+        $this->actingAs($this->admin)
+            ->get(route('exceptions.index'))
+            ->assertOk()
+            ->assertSee($this->shipment->shipment_number)
+            ->assertSee('CT-OTHER-999')
+            ->assertSee($openCustoms->description);
+
+        $this->actingAs($this->operator)
+            ->get(route('exceptions.index', [
+                'status' => ExceptionStatus::RESOLVED->value,
+                'severity' => Severity::HIGH->value,
+                'search' => 'CT-OTHER-999',
+            ]))
+            ->assertOk()
+            ->assertSee('CT-OTHER-999')
+            ->assertDontSee($openCustoms->description);
+    }
+
+    public function test_guest_and_customer_cannot_access_global_exceptions_page(): void
+    {
+        $this->openException();
+
+        $this->get(route('exceptions.index'))->assertRedirect(route('login'));
+        $this->actingAs($this->customer)->get(route('exceptions.index'))->assertForbidden();
+    }
 }

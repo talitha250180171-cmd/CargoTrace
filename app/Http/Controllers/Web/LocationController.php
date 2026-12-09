@@ -6,7 +6,9 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Location\StoreLocationRequest;
 use App\Http\Requests\Location\UpdateLocationRequest;
 use App\Models\Location;
+use App\Services\GeocodingService;
 use App\Services\LocationService;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
 class LocationController extends Controller
@@ -42,6 +44,17 @@ class LocationController extends Controller
         return redirect()
             ->route('locations.index')
             ->with('success', 'Location added successfully.');
+    }
+
+    public function geocode(Request $request, GeocodingService $geocoding): JsonResponse
+    {
+        $this->authorize('create', Location::class);
+
+        $validated = $request->validate([
+            'query' => ['required', 'string', 'min:2', 'max:255'],
+        ]);
+
+        return response()->json($geocoding->geocode($validated['query']));
     }
 
     public function edit(Location $location)

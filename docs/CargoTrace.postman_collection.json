@@ -865,6 +865,37 @@
 					"response": []
 				}
 			]
+		},
+		{
+			"name": "Dashboard",
+			"item": [
+				{
+					"name": "Get Dashboard Summary",
+					"request": {
+						"method": "GET",
+						"header": [
+							{
+								"key": "Accept",
+								"value": "application/json",
+								"type": "text"
+							}
+						],
+						"url": {
+							"raw": "{{base_url}}/api/dashboard/summary",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"api",
+								"dashboard",
+								"summary"
+							]
+						},
+						"description": "Returns database-driven dashboard stats, rates, chart series, recent/delayed lists, open exceptions, map shipments, and scenario parameters scoped to the authenticated user's role."
+					},
+					"response": []
+				}
+			]
 		}
 	]
 }

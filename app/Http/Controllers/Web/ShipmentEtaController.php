@@ -3,6 +3,8 @@
 namespace App\Http\Controllers\Web;
 
 use App\Http\Controllers\Controller;
+use App\Models\Shipment;
+use App\Services\AuditLogService;
 use App\Services\EtaService;
 use App\Services\ShipmentService;
 use Illuminate\Http\Request;
@@ -12,7 +14,8 @@ class ShipmentEtaController extends Controller
 {
     public function __construct(
         protected ShipmentService $shipmentService,
-        protected EtaService $etaService
+        protected EtaService $etaService,
+        protected AuditLogService $auditLogs
     ) {}
 
     /**
@@ -41,17 +44,42 @@ class ShipmentEtaController extends Controller
             ],
         ]);
 
-        DB::transaction(function () use ($shipment, $data) {
+        DB::transaction(function () use ($request, $shipment, $data) {
+            $oldValues = [
+                'estimated_arrival' => $shipment->estimated_arrival?->toISOString(),
+                'is_delayed' => (bool) $shipment->is_delayed,
+                'delay_hours' => $shipment->delay_hours,
+                'delay_severity' => $shipment->delay_severity?->value,
+            ];
+
             $shipment->forceFill([
                 'estimated_arrival' => $data['estimated_arrival'],
             ])->save();
 
             // Delay rule lives in EtaService, not in the controller.
-            $this->etaService->calculateAndUpdate($shipment);
+            $updated = $this->etaService->calculateAndUpdate($shipment);
+
+            $newValues = [
+                'estimated_arrival' => $updated->estimated_arrival?->toISOString(),
+                'is_delayed' => (bool) $updated->is_delayed,
+                'delay_hours' => $updated->delay_hours,
+                'delay_severity' => $updated->delay_severity?->value,
+            ];
+
+            if ($oldValues !== $newValues) {
+                $this->auditLogs->record(
+                    $request->user(),
+                    'SHIPMENT_ETA_UPDATED',
+                    Shipment::class,
+                    $updated->id,
+                    $oldValues,
+                    $newValues
+                );
+            }
         });
 
         return redirect()
             ->route('shipments.show', $shipment->id)
-            ->with('success', 'Estimasi kedatangan diperbarui dan keterlambatan dihitung ulang.');
+            ->with('success', 'Estimated arrival updated and delay recalculated.');
     }
 }

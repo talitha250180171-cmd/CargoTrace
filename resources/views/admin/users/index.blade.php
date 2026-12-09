@@ -6,7 +6,7 @@
 <div class="flex flex-wrap items-center justify-between gap-4 mb-6">
     <div>
         <h1 class="text-2xl font-bold tracking-tight text-slate-900">User Management</h1>
-        <p class="text-sm text-slate-500 mt-0.5">Daftar seluruh pengguna terdaftar beserta hak aksesnya.</p>
+        <p class="text-sm text-slate-500 mt-0.5">All registered users and their assigned roles.</p>
     </div>
 
     <span class="inline-flex items-center rounded-full bg-[#241447] px-3 py-1 text-xs font-semibold text-[#E7CA7E]">

@@ -1,6 +1,6 @@
 ﻿@extends('layouts.cargotrace')
 
-@section('title', 'Detail Shipment')
+@section('title', 'Shipment Details')
 
 @push('styles')
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="">
@@ -84,7 +84,7 @@
 <div class="flex flex-wrap justify-between items-center gap-4 mb-6">
     <div>
         <div class="flex flex-wrap items-center gap-2.5">
-            <h1 class="text-2xl font-bold tracking-tight text-slate-900">Detail Shipment</h1>
+            <h1 class="text-2xl font-bold tracking-tight text-slate-900">Shipment Details</h1>
             <span class="inline-flex items-center rounded-full bg-[#241447] px-3 py-1 text-xs font-semibold text-[#E7CA7E]">
                 {{ $shipment->current_status?->value }}
             </span>
@@ -102,7 +102,7 @@
 
         <a href="{{ route('shipments.index') }}"
            class="rounded-xl border border-purple-100 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-purple-50">
-            Kembali
+            Back
         </a>
     </div>
 </div>
@@ -110,7 +110,7 @@
 {{-- Information & Route --}}
 <div class="grid md:grid-cols-2 gap-5">
     <div class="bg-white rounded-2xl border border-purple-100 p-6 shadow-sm">
-        <h2 class="font-bold text-base text-slate-900 mb-4">Informasi Pengiriman</h2>
+        <h2 class="font-bold text-base text-slate-900 mb-4">Shipment Information</h2>
 
         <dl class="space-y-3 text-sm">
             <div class="flex justify-between gap-4 border-b border-slate-100 pb-2">
@@ -122,11 +122,11 @@
                 <dd class="font-semibold text-slate-900 text-right">{{ $shipment->carrier?->name }}</dd>
             </div>
             <div class="flex justify-between gap-4 border-b border-slate-100 pb-2">
-                <dt class="text-slate-500">Jenis Cargo</dt>
+                <dt class="text-slate-500">Cargo Type</dt>
                 <dd class="font-semibold text-slate-900 text-right">{{ $shipment->cargo_type }}</dd>
             </div>
             <div class="flex justify-between gap-4 border-b border-slate-100 pb-2">
-                <dt class="text-slate-500">Berat</dt>
+                <dt class="text-slate-500">Weight</dt>
                 <dd class="font-semibold text-slate-900 text-right">{{ $shipment->weight_kg }} kg</dd>
             </div>
             <div class="flex justify-between gap-4 border-b border-slate-100 pb-2">
@@ -141,7 +141,7 @@
     </div>
 
     <div class="bg-white rounded-2xl border border-purple-100 p-6 shadow-sm">
-        <h2 class="font-bold text-base text-slate-900 mb-4">Rute Pengiriman</h2>
+        <h2 class="font-bold text-base text-slate-900 mb-4">Shipment Route</h2>
 
         <div class="space-y-4">
             <div class="rounded-xl bg-[#F6F4FB] border border-purple-100 p-4">
@@ -164,7 +164,7 @@
     <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
         <div>
             <h2 class="font-bold text-base text-slate-900">Shipment Tracking Map</h2>
-            <p class="text-xs text-slate-500">Peta perjalanan nyata berdasarkan lokasi asal, checkpoint tracking, dan tujuan</p>
+            <p class="text-xs text-slate-500">Route map rendered from stored origin, tracking checkpoints, and destination</p>
         </div>
 
         <div class="flex flex-wrap items-center gap-3 text-[11px] font-medium text-slate-600">
@@ -187,7 +187,7 @@
         <div id="shipmentTrackingMap" class="w-full h-80 rounded-xl border border-purple-100 z-10 overflow-hidden bg-slate-50"></div>
     @else
         <div class="h-56 rounded-xl border border-dashed border-purple-200 bg-[#F9F7FD] flex items-center justify-center p-6 text-center text-sm text-slate-500">
-            Koordinat lokasi asal, tujuan, atau tracking event belum tersedia untuk ditampilkan di peta.
+            Origin, destination, or tracking coordinates are not available yet for map display.
         </div>
     @endif
 </div>
@@ -206,8 +206,8 @@
             <p class="font-semibold text-slate-900 mt-1">{{ $reference?->format('d M Y H:i') ?? '-' }}</p>
         </div>
         <div class="rounded-xl bg-[#F9F7FD] p-3.5 border border-purple-100/70">
-            <p class="text-xs text-slate-500">Selisih</p>
-            <p class="font-semibold text-slate-900 mt-1">{{ number_format((float) $shipment->delay_hours, 2) }} jam</p>
+            <p class="text-xs text-slate-500">Delay</p>
+            <p class="font-semibold text-slate-900 mt-1">{{ number_format((float) $shipment->delay_hours, 2) }} hrs</p>
         </div>
         <div class="rounded-xl bg-[#F9F7FD] p-3.5 border border-purple-100/70">
             <p class="text-xs text-slate-500">Severity</p>
@@ -219,12 +219,12 @@
 
     <p class="text-sm text-slate-600 bg-[#F9F7FD] rounded-xl px-4 py-3 border border-purple-100/70">
         @if(! $reference)
-            Belum ada estimasi kedatangan, sehingga keterlambatan belum dapat dihitung.
+            No arrival estimate has been recorded yet, so delay cannot be evaluated.
         @elseif($shipment->is_delayed)
-            Kedatangan ({{ strtolower($referenceLabel) }}) {{ number_format((float) $shipment->delay_hours, 2) }} jam lebih lambat dari jadwal.
-            Aturan severity: LOW sampai {{ $lowMax }} jam, MEDIUM sampai {{ $mediumMax }} jam, HIGH di atas {{ $mediumMax }} jam.
+            Arrival ({{ strtolower($referenceLabel) }}) is {{ number_format((float) $shipment->delay_hours, 2) }} hours later than expected arrival.
+            Severity rules: LOW up to {{ $lowMax }}h, MEDIUM up to {{ $mediumMax }}h, HIGH above {{ $mediumMax }}h.
         @else
-            Kedatangan sesuai atau lebih cepat dari jadwal.
+            Arrival is on or ahead of schedule.
         @endif
     </p>
 
@@ -236,7 +236,7 @@
                 @method('PATCH')
 
                 <div>
-                    <label class="block mb-1.5 text-sm font-medium text-slate-700">Ubah Estimated Arrival</label>
+                    <label class="block mb-1.5 text-sm font-medium text-slate-700">Update Estimated Arrival</label>
                     <input type="datetime-local" name="estimated_arrival" required
                         value="{{ old('estimated_arrival', $shipment->estimated_arrival?->format('Y-m-d\TH:i')) }}"
                         class="rounded-xl border border-purple-100 bg-[#F9F7FD] px-3.5 py-2 text-sm focus:bg-white focus:border-[#5B21B6] focus:ring-2 focus:ring-purple-500/15 focus:outline-none">
@@ -244,7 +244,7 @@
 
                 <button type="submit"
                         class="rounded-xl bg-[#241447] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#321C62] transition-colors">
-                    Simpan Estimasi
+                    Save Estimate
                 </button>
             </form>
         @endif
@@ -277,7 +277,7 @@
             <p class="text-xs text-slate-400 mt-1">{{ $event->occurred_at?->format('d M Y H:i') }}</p>
         </div>
     @empty
-        <p class="text-sm text-slate-500">Belum ada tracking event.</p>
+        <p class="text-sm text-slate-500">No tracking events yet.</p>
     @endforelse
 </div>
 
@@ -286,14 +286,14 @@
     @php $locations = \App\Models\Location::orderBy('name')->get(); @endphp
 
     <div class="bg-white rounded-2xl border border-purple-100 p-6 shadow-sm mt-5">
-        <h2 class="font-bold text-base text-slate-900 mb-4">Tambah Tracking Event</h2>
+        <h2 class="font-bold text-base text-slate-900 mb-4">Add Tracking Event</h2>
 
         <form method="POST" action="{{ route('shipments.tracking.store', $shipment->id) }}">
             @csrf
 
             <div class="grid md:grid-cols-2 gap-4">
                 <div>
-                    <label class="block mb-1.5 text-sm font-medium text-slate-700">Tipe Event</label>
+                    <label class="block mb-1.5 text-sm font-medium text-slate-700">Event Type</label>
                     <select name="event_type" required
                             class="w-full rounded-xl border border-purple-100 bg-[#F9F7FD] px-3.5 py-2.5 text-sm focus:bg-white focus:border-[#5B21B6] focus:ring-2 focus:ring-purple-500/15 focus:outline-none">
                         @foreach($eventTypes as $type)
@@ -303,10 +303,10 @@
                 </div>
 
                 <div>
-                    <label class="block mb-1.5 text-sm font-medium text-slate-700">Ubah Status (opsional)</label>
+                    <label class="block mb-1.5 text-sm font-medium text-slate-700">Update Status (optional)</label>
                     <select name="status"
                             class="w-full rounded-xl border border-purple-100 bg-[#F9F7FD] px-3.5 py-2.5 text-sm focus:bg-white focus:border-[#5B21B6] focus:ring-2 focus:ring-purple-500/15 focus:outline-none">
-                        <option value="">(Tanpa perubahan status)</option>
+                        <option value="">(No status change)</option>
                         @foreach($allowedStatuses as $next)
                             <option value="{{ $next->value }}" @selected(old('status') === $next->value)>
                                 {{ $next->value }}
@@ -314,15 +314,15 @@
                         @endforeach
                     </select>
                     @if($isTerminal)
-                        <p class="text-xs text-slate-500 mt-1">Status terminal, tidak bisa diubah lagi.</p>
+                        <p class="text-xs text-slate-500 mt-1">Terminal status cannot be changed further.</p>
                     @endif
                 </div>
 
                 <div>
-                    <label class="block mb-1.5 text-sm font-medium text-slate-700">Lokasi</label>
+                    <label class="block mb-1.5 text-sm font-medium text-slate-700">Location</label>
                     <select name="location_id"
                             class="w-full rounded-xl border border-purple-100 bg-[#F9F7FD] px-3.5 py-2.5 text-sm focus:bg-white focus:border-[#5B21B6] focus:ring-2 focus:ring-purple-500/15 focus:outline-none">
-                        <option value="">(Tidak ada)</option>
+                        <option value="">(None)</option>
                         @foreach($locations as $loc)
                             <option value="{{ $loc->id }}" @selected((string) old('location_id') === (string) $loc->id)>
                                 {{ $loc->name }} - {{ $loc->city }}
@@ -332,14 +332,14 @@
                 </div>
 
                 <div>
-                    <label class="block mb-1.5 text-sm font-medium text-slate-700">Waktu Kejadian</label>
+                    <label class="block mb-1.5 text-sm font-medium text-slate-700">Occurred At</label>
                     <input type="datetime-local" name="occurred_at" required
                         value="{{ old('occurred_at', now()->format('Y-m-d\TH:i')) }}"
                         class="w-full rounded-xl border border-purple-100 bg-[#F9F7FD] px-3.5 py-2.5 text-sm focus:bg-white focus:border-[#5B21B6] focus:ring-2 focus:ring-purple-500/15 focus:outline-none">
                 </div>
 
                 <div class="md:col-span-2">
-                    <label class="block mb-1.5 text-sm font-medium text-slate-700">Deskripsi</label>
+                    <label class="block mb-1.5 text-sm font-medium text-slate-700">Description</label>
                     <textarea name="description" required rows="3"
                         class="w-full rounded-xl border border-purple-100 bg-[#F9F7FD] px-3.5 py-2.5 text-sm focus:bg-white focus:border-[#5B21B6] focus:ring-2 focus:ring-purple-500/15 focus:outline-none">{{ old('description') }}</textarea>
                 </div>
@@ -349,14 +349,14 @@
                     <label class="inline-flex items-center gap-2 text-sm text-slate-700">
                         <input type="checkbox" name="is_exception" value="1" @checked(old('is_exception'))
                                class="rounded border-slate-300 text-[#4C1D95] focus:ring-purple-600">
-                        <span>Tandai sebagai exception</span>
+                        <span>Mark as exception</span>
                     </label>
                 </div>
             </div>
 
             <button type="submit"
                     class="mt-5 rounded-xl bg-[#241447] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#321C62] shadow-sm transition-colors">
-                Tambah Event
+                Add Event
             </button>
         </form>
     </div>
@@ -368,7 +368,7 @@
         <h2 class="font-bold text-base text-slate-900">Shipment Exceptions</h2>
         <a href="{{ route('shipments.exceptions.index', $shipment->id) }}"
            class="inline-flex items-center rounded-xl bg-[#241447] px-4 py-2 text-xs font-semibold text-[#E7CA7E] hover:bg-[#321C62] transition-colors">
-            Kelola Exceptions
+            Manage Exceptions
         </a>
     </div>
 
@@ -384,7 +384,7 @@
                 </span>
             </div>
         @empty
-            <p class="text-sm text-slate-500">Belum ada exception.</p>
+            <p class="text-sm text-slate-500">No exceptions recorded.</p>
         @endforelse
     </div>
 </div>
@@ -440,9 +440,9 @@
                 fillOpacity: 1
             }).bindPopup(
                 `<strong>Checkpoint #${index + 1}: ${escapeHtml(cp.event_type)}</strong><br>` +
-                `Lokasi: ${escapeHtml(cp.location_name)}<br>` +
+                `Location: ${escapeHtml(cp.location_name)}<br>` +
                 (cp.status ? `Status: ${escapeHtml(cp.status)}<br>` : '') +
-                `Waktu: ${escapeHtml(cp.occurred_at)}<br>` +
+                `Time: ${escapeHtml(cp.occurred_at)}<br>` +
                 `${escapeHtml(cp.description)}`
             ).addTo(map);
         });

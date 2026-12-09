@@ -7,6 +7,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Auth\LoginRequest;
 use App\Http\Requests\Auth\RegisterRequest;
 use App\Models\User;
+use App\Services\AuditLogService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -14,6 +15,10 @@ use Illuminate\View\View;
 
 class AuthController extends Controller
 {
+    public function __construct(
+        private readonly AuditLogService $auditLogs
+    ) {}
+
     public function showLoginForm(): View
     {
         return view('auth.login');
@@ -53,6 +58,19 @@ class AuthController extends Controller
 
         Auth::login($user);
         $request->session()->regenerate();
+
+        $this->auditLogs->record(
+            $user,
+            'USER_REGISTERED',
+            User::class,
+            $user->id,
+            null,
+            [
+                'name' => $user->name,
+                'email' => $user->email,
+                'role' => $user->role->value,
+            ]
+        );
 
         return redirect()->route('dashboard');
     }

@@ -33,6 +33,10 @@ Route::middleware('auth')->group(function () {
         ->whereNumber('notification')
         ->name('notifications.read');
     // Shipment Exceptions
+    Route::get('/exceptions', [ShipmentExceptionController::class, 'all'])
+        ->middleware('role:admin,operator')
+        ->name('exceptions.index');
+
     Route::get('/shipments/{shipmentId}/exceptions', [ShipmentExceptionController::class, 'index'])
         ->whereNumber('shipmentId')
         ->name('shipments.exceptions.index');
@@ -83,6 +87,9 @@ Route::middleware('auth')->group(function () {
         Route::delete('/carriers/{carrier}', [CarrierController::class, 'destroy'])->name('carriers.destroy');
 
         Route::get('/locations/create', [LocationController::class, 'create'])->name('locations.create');
+        Route::get('/locations/geocode', [LocationController::class, 'geocode'])
+            ->middleware('throttle:30,1')
+            ->name('locations.geocode');
         Route::post('/locations', [LocationController::class, 'store'])->name('locations.store');
         Route::get('/locations/{location}/edit', [LocationController::class, 'edit'])->name('locations.edit');
         Route::put('/locations/{location}', [LocationController::class, 'update'])->name('locations.update');

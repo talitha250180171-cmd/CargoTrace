@@ -27,15 +27,15 @@
             </div>
 
             <h1 class="text-2xl sm:text-3xl font-bold tracking-tight">
-                Selamat datang, {{ $user->name }}
+                Welcome back, {{ $user->name }}
             </h1>
 
             <p class="text-sm text-purple-100/85 leading-relaxed">
                 @if($user->isCustomer())
-                    Pantau status pengiriman, estimasi kedatangan, dan rute lokasi terkini milik akun Anda secara real-time.
+                    Monitor your account's shipment status, arrival estimates, and latest route checkpoints.
                 @else
-                    Ringkasan operasional terpusat untuk rute fokus <span class="font-semibold text-[#F0D78C]">{{ $scenario['route_focus'] }}</span>
-                    dengan ambang batas peringatan keterlambatan <span class="font-semibold text-white">{{ $scenario['delay_threshold_hours'] }} jam</span>.
+                    Centralized operational overview for <span class="font-semibold text-[#F0D78C]">{{ $scenario['route_focus'] }}</span>
+                    with a <span class="font-semibold text-white">{{ $scenario['delay_threshold_hours'] }}h</span> delay alert threshold.
                 @endif
             </p>
 
@@ -44,11 +44,11 @@
                     <span class="text-[#E7CA7E] font-semibold">KPI:</span> {{ ucfirst($scenario['kpi_name']) }}
                 </span>
                 <span class="inline-flex items-center gap-1.5 rounded-lg bg-white/10 px-2.5 py-1">
-                    <span class="text-[#E7CA7E] font-semibold">Fokus Exception:</span> {{ $scenario['main_exception'] }}
+                    <span class="text-[#E7CA7E] font-semibold">Primary Exception:</span> {{ $scenario['main_exception'] }}
                 </span>
                 @if($stats['open_exceptions'] > 0 || $stats['threshold_delayed_shipments'] > 0)
                     <span class="inline-flex items-center gap-1.5 rounded-lg bg-amber-400/20 px-2.5 py-1 text-amber-200 ring-1 ring-amber-300/30">
-                        {{ $stats['threshold_delayed_shipments'] }} delay &ge; {{ $scenario['delay_threshold_hours'] }}j &middot; {{ $stats['open_exceptions'] }} open exception
+                        {{ $stats['threshold_delayed_shipments'] }} delayed &ge; {{ $scenario['delay_threshold_hours'] }}h &middot; {{ $stats['open_exceptions'] }} open exceptions
                     </span>
                 @endif
             </div>
@@ -61,13 +61,13 @@
                     <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/>
                     </svg>
-                    <span>Tambah Shipment</span>
+                    <span>New Shipment</span>
                 </a>
             @endcan
 
             <a href="{{ route('shipments.index') }}"
                class="inline-flex items-center gap-2 rounded-xl bg-white/12 px-4 py-2.5 text-sm font-semibold text-white hover:bg-white/20 ring-1 ring-white/20 transition-colors">
-                <span>Semua Shipments</span>
+                <span>All Shipments</span>
             </a>
         </div>
     </div>
@@ -85,7 +85,7 @@
             </span>
         </div>
         <p class="text-3xl font-extrabold text-slate-900 mt-3">{{ $stats['total_shipments'] }}</p>
-        <p class="text-xs text-slate-400 mt-1">Total pengiriman tercatat</p>
+        <p class="text-xs text-slate-400 mt-1">Total recorded shipments</p>
     </div>
 
     <div class="bg-white rounded-2xl border border-purple-100 p-5 shadow-sm">
@@ -98,7 +98,7 @@
             </span>
         </div>
         <p class="text-3xl font-extrabold text-violet-700 mt-3">{{ $stats['in_transit_shipments'] }}</p>
-        <p class="text-xs text-slate-400 mt-1">Sedang dalam pengiriman</p>
+        <p class="text-xs text-slate-400 mt-1">Currently in transit</p>
     </div>
 
     <div class="bg-white rounded-2xl border border-purple-100 p-5 shadow-sm">
@@ -111,7 +111,7 @@
             </span>
         </div>
         <p class="text-3xl font-extrabold text-emerald-700 mt-3">{{ $stats['delivered_shipments'] }}</p>
-        <p class="text-xs text-slate-400 mt-1">Telah tiba di tujuan</p>
+        <p class="text-xs text-slate-400 mt-1">Completed deliveries</p>
     </div>
 
     <div class="bg-white rounded-2xl border border-purple-100 p-5 shadow-sm">
@@ -125,7 +125,7 @@
         </div>
         <p class="text-3xl font-extrabold text-rose-600 mt-3">{{ $stats['delayed_shipments'] }}</p>
         <p class="text-xs text-slate-500 mt-1">
-            {{ $stats['threshold_delayed_shipments'] }} melebihi batas {{ $scenario['delay_threshold_hours'] }} jam
+            {{ $stats['threshold_delayed_shipments'] }} exceeding {{ $scenario['delay_threshold_hours'] }}h threshold
         </p>
     </div>
 
@@ -139,7 +139,7 @@
             </span>
         </div>
         <p class="text-3xl font-extrabold text-amber-600 mt-3">{{ $stats['open_exceptions'] }}</p>
-        <p class="text-xs text-slate-400 mt-1">Menunggu penyelesaian</p>
+        <p class="text-xs text-slate-400 mt-1">Awaiting resolution</p>
     </div>
 </div>
 
@@ -150,7 +150,7 @@
         <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
             <div>
                 <h2 class="text-base font-bold text-slate-900">Logistics Overview Map</h2>
-                <p class="text-xs text-slate-500">Visualisasi rute origin, destination, dan checkpoint tracking terakhir dari database</p>
+                <p class="text-xs text-slate-500">Route visualization from stored origin, destination, and latest tracking checkpoints</p>
             </div>
 
             <div class="flex flex-wrap items-center gap-3 text-[11px] font-medium text-slate-600">
@@ -176,8 +176,8 @@
                         <path stroke-linecap="round" stroke-linejoin="round" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z"/>
                     </svg>
                 </div>
-                <p class="text-sm font-semibold text-slate-800">Belum ada koordinat shipment untuk ditampilkan di peta</p>
-                <p class="text-xs text-slate-500 mt-1 max-w-sm">Tambahkan data lokasi dan shipment agar rute pengiriman muncul secara otomatis di peta ini.</p>
+                <p class="text-sm font-semibold text-slate-800">No shipment coordinates available to display on the map</p>
+                <p class="text-xs text-slate-500 mt-1 max-w-sm">Add locations and shipments to display routes automatically on this map.</p>
             </div>
         @endif
     </div>
@@ -195,7 +195,7 @@
             </div>
             <div class="flex items-baseline justify-between gap-2">
                 <p class="text-3xl font-extrabold text-[#4C1D95]">{{ number_format($rates['on_time_delivery_rate'], 1) }}%</p>
-                <span class="text-xs text-slate-500">{{ $stats['delivered_shipments'] }} shipment selesai</span>
+                <span class="text-xs text-slate-500">{{ $stats['delivered_shipments'] }} delivered shipments</span>
             </div>
             <div class="mt-3 h-2 rounded-full bg-purple-100 overflow-hidden">
                 <div class="h-full rounded-full bg-gradient-to-r from-[#4C1D95] to-[#D8B765]"
@@ -207,13 +207,13 @@
             <div class="bg-white rounded-2xl border border-purple-100 p-5 shadow-sm">
                 <p class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Delay Rate</p>
                 <p class="text-2xl font-extrabold text-rose-600 mt-2">{{ number_format($rates['delay_rate'], 1) }}%</p>
-                <p class="text-[11px] text-slate-500 mt-1">Dari total shipment</p>
+                <p class="text-[11px] text-slate-500 mt-1">Of total shipments</p>
             </div>
 
             <div class="bg-white rounded-2xl border border-purple-100 p-5 shadow-sm">
                 <p class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Exception Rate</p>
                 <p class="text-2xl font-extrabold text-amber-600 mt-2">{{ number_format($rates['exception_rate'], 1) }}%</p>
-                <p class="text-[11px] text-slate-500 mt-1">Shipment ber-exception</p>
+                <p class="text-[11px] text-slate-500 mt-1">Shipments with exceptions</p>
             </div>
         </div>
 
@@ -225,7 +225,7 @@
                 </div>
             @else
                 <p class="text-xs text-slate-500 py-10 text-center bg-[#F9F7FD] rounded-xl border border-dashed border-purple-200">
-                    Belum ada data shipment untuk ditampilkan di grafik status.
+                    No shipment data available for the status chart.
                 </p>
             @endif
         </div>
@@ -236,14 +236,14 @@
 <div class="grid lg:grid-cols-12 gap-6 mb-6">
     <div class="lg:col-span-4 bg-white rounded-2xl border border-purple-100 p-6 shadow-sm">
         <h2 class="text-base font-bold text-slate-900 mb-1">Shipments by Carrier</h2>
-        <p class="text-xs text-slate-500 mb-4">Proporsi pengiriman per carrier</p>
+        <p class="text-xs text-slate-500 mb-4">Shipment share by carrier</p>
         @if(count($charts['by_carrier']['labels']) > 0)
             <div class="h-60">
                 <canvas id="shipmentsByCarrierChart"></canvas>
             </div>
         @else
             <p class="text-sm text-slate-500 py-12 text-center bg-[#F9F7FD] rounded-xl border border-dashed border-purple-200">
-                Belum ada data carrier untuk ditampilkan di grafik.
+                No carrier data available for the chart.
             </p>
         @endif
     </div>
@@ -267,7 +267,7 @@
                                 {{ $shipment->shipment_number }}
                             </a>
                             <p class="text-xs text-slate-500 truncate mt-0.5">
-                                {{ $shipment->carrier?->name }} &middot; {{ number_format((float) $shipment->delay_hours, 2) }} jam
+                                {{ $shipment->carrier?->name }} &middot; {{ number_format((float) $shipment->delay_hours, 2) }} hrs
                             </p>
                         </div>
                         <span class="shrink-0 text-[11px] px-2.5 py-0.5 rounded-full bg-rose-50 text-rose-700 font-semibold ring-1 ring-rose-200/70">
@@ -275,7 +275,7 @@
                         </span>
                     </div>
                 @empty
-                    <p class="text-sm text-slate-500 py-8 text-center">Tidak ada shipment yang terlambat.</p>
+                    <p class="text-sm text-slate-500 py-8 text-center">No delayed shipments.</p>
                 @endforelse
             </div>
         </div>
@@ -283,6 +283,12 @@
         <div class="bg-white rounded-2xl border border-purple-100 p-5 shadow-sm flex flex-col">
             <div class="flex items-center justify-between mb-4">
                 <h2 class="text-base font-bold text-slate-900">Open Exceptions</h2>
+                @if($user->isAdmin() || $user->isOperator())
+                    <a href="{{ route('exceptions.index', ['status' => 'OPEN']) }}"
+                       class="text-xs font-semibold text-[#5B21B6] hover:underline">
+                        View All
+                    </a>
+                @endif
             </div>
 
             <div class="divide-y divide-slate-100 text-sm flex-1">
@@ -301,7 +307,7 @@
                         </span>
                     </div>
                 @empty
-                    <p class="text-sm text-slate-500 py-8 text-center">Tidak ada open exception.</p>
+                    <p class="text-sm text-slate-500 py-8 text-center">No open exceptions.</p>
                 @endforelse
             </div>
         </div>
@@ -313,10 +319,10 @@
     <div class="px-6 py-4 border-b border-purple-100/70 flex items-center justify-between">
         <div>
             <h2 class="text-base font-bold text-slate-900">Recent Shipments</h2>
-            <p class="text-xs text-slate-500">5 pengiriman terbaru yang dapat Anda akses</p>
+            <p class="text-xs text-slate-500">Latest 5 shipments visible to your account</p>
         </div>
         <a href="{{ route('shipments.index') }}" class="text-xs font-semibold text-[#5B21B6] hover:underline">
-            Lihat Semua Shipments &rarr;
+            View All Shipments &rarr;
         </a>
     </div>
 
@@ -324,12 +330,12 @@
         <table class="w-full text-sm text-left">
             <thead class="bg-[#F9F7FD] border-b border-purple-100 text-[11px] font-bold uppercase tracking-wider text-slate-500">
                 <tr>
-                    <th class="px-6 py-3.5">Nomor Resi</th>
-                    <th class="px-6 py-3.5">Rute</th>
+                    <th class="px-6 py-3.5">Tracking Number</th>
+                    <th class="px-6 py-3.5">Route</th>
                     <th class="px-6 py-3.5">Carrier</th>
                     <th class="px-6 py-3.5">Status</th>
-                    <th class="px-6 py-3.5">Estimasi Tiba</th>
-                    <th class="px-6 py-3.5 text-right">Aksi</th>
+                    <th class="px-6 py-3.5">Estimated Arrival</th>
+                    <th class="px-6 py-3.5 text-right">Actions</th>
                 </tr>
             </thead>
             <tbody class="divide-y divide-slate-100">
@@ -355,13 +361,13 @@
                         <td class="px-6 py-3.5 text-right">
                             <a href="{{ route('shipments.show', $shipment->id) }}"
                                class="inline-flex items-center rounded-lg bg-purple-50 px-3 py-1 text-xs font-semibold text-[#4C1D95] hover:bg-purple-100">
-                                Detail
+                                View
                             </a>
                         </td>
                     </tr>
                 @empty
                     <tr>
-                        <td colspan="6" class="px-6 py-8 text-center text-slate-500">Belum ada shipment.</td>
+                        <td colspan="6" class="px-6 py-8 text-center text-slate-500">No shipments found.</td>
                     </tr>
                 @endforelse
             </tbody>
@@ -474,7 +480,7 @@
                     `<strong>${escapeHtml(s.shipment_number)}</strong><br>` +
                     `Origin: ${escapeHtml(s.origin.name)} (${escapeHtml(s.origin.city)})<br>` +
                     `Status: ${escapeHtml(s.status)}<br>` +
-                    `<a href="${escapeHtml(s.url)}" style="color:#4c1d95;font-weight:600;">Lihat Detail</a>`
+                    `<a href="${escapeHtml(s.url)}" style="color:#4c1d95;font-weight:600;">View Details</a>`
                 ).addTo(map);
 
                 L.circleMarker(destLatLng, {
@@ -487,7 +493,7 @@
                     `<strong>${escapeHtml(s.shipment_number)}</strong><br>` +
                     `Destination: ${escapeHtml(s.destination.name)} (${escapeHtml(s.destination.city)})<br>` +
                     `Status: ${escapeHtml(s.status)}<br>` +
-                    `<a href="${escapeHtml(s.url)}" style="color:#4c1d95;font-weight:600;">Lihat Detail</a>`
+                    `<a href="${escapeHtml(s.url)}" style="color:#4c1d95;font-weight:600;">View Details</a>`
                 ).addTo(map);
 
                 if (s.latest_point) {
@@ -501,7 +507,7 @@
                         `<strong>${escapeHtml(s.shipment_number)}</strong><br>` +
                         `Latest Checkpoint: ${escapeHtml(s.latest_point.location_name)}<br>` +
                         `Event: ${escapeHtml(s.latest_point.event_type)} (${escapeHtml(s.latest_point.occurred_at)})<br>` +
-                        `<a href="${escapeHtml(s.url)}" style="color:#4c1d95;font-weight:600;">Lihat Detail</a>`
+                        `<a href="${escapeHtml(s.url)}" style="color:#4c1d95;font-weight:600;">View Details</a>`
                     ).addTo(map);
                 }
             });

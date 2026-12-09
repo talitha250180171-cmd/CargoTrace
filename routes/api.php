@@ -3,6 +3,7 @@
 use App\Http\Controllers\Api\Admin\UserController as ApiAdminUserController;
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\CarrierController;
+use App\Http\Controllers\Api\DashboardController as ApiDashboardController;
 use App\Http\Controllers\Api\LocationController;
 use App\Http\Controllers\Api\ShipmentController;
 use App\Http\Controllers\Api\ShipmentExceptionController;
@@ -35,6 +36,12 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::post('/logout', [AuthController::class, 'logout']);
 
     Route::get('/user', [AuthController::class, 'user']);
+
+    /*
+    | Dashboard
+    */
+
+    Route::get('/dashboard/summary', [ApiDashboardController::class, 'summary']);
 
     /*
     | Shipments

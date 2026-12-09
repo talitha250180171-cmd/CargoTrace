@@ -23,7 +23,9 @@ Verified against `composer.json`, `package.json`, Blade templates, and the deplo
 - **Database**: MySQL (local development via Laragon and production deployment on Railway)
 - **Frontend & UI**: Laravel Blade, Tailwind CSS (Tailwind CDN in Blade layouts; `@tailwindcss/vite` `^4.0.0` and Vite `^8.0.0` configured in `package.json`), Google Fonts (`Plus Jakarta Sans`)
 - **Maps & Charts**: Leaflet.js (`1.9.4`) with OpenStreetMap tile layers, Chart.js (`v4`)
-- **External Weather API**: Open-Meteo (`https://api.open-meteo.com/v1/forecast`, CC BY 4.0) via `WeatherService`
+- **External APIs**:
+  - Open-Meteo (`https://api.open-meteo.com/v1/forecast`, CC BY 4.0) via `WeatherService`
+  - OpenStreetMap Nominatim (`https://nominatim.openstreetmap.org`, optional admin coordinate lookup) via `GeocodingService`
 - **Testing**: PHPUnit `^12.5.12` (running in isolation on SQLite `:memory:` via `phpunit.xml`)
 - **API Collection**: Postman Collection v2.1 (`docs/CargoTrace.postman_collection.json`)
 - **Cloud Hosting**: Railway (deployed with MySQL)
@@ -39,11 +41,12 @@ Verified against `composer.json`, `package.json`, Blade templates, and the deplo
 - **Role-Based Access Control (RBAC)**
   - Custom `RoleMiddleware` (`role:admin`) and eight policies registered in `AppServiceProvider` (`ShipmentPolicy`, `TrackingEventPolicy`, `ShipmentExceptionPolicy`, `CarrierPolicy`, `LocationPolicy`, `UserPolicy`, `NotificationPolicy`, `AuditLogPolicy`).
   - Customer isolation via `Shipment::scopeVisibleTo($user)` ensures customers only see their own shipments, dashboard metrics, tracking events, exceptions, weather lookups, and notifications.
-- **Role-Aware Analytics Dashboard (`/dashboard`)**
-  - Powered by `DashboardController` and `DashboardService`, all scoped through `visibleTo($user)`.
+- **Role-Aware Analytics Dashboard (`/dashboard` & `GET /api/dashboard/summary`)**
+  - Powered by `Web\DashboardController`, `Api\DashboardController`, and `DashboardService`, all scoped through `visibleTo($user)`.
   - Displays live database KPIs (`total_shipments`, `in_transit_shipments`, `delivered_shipments`, `delayed_shipments`, `threshold_delayed_shipments`, `open_exceptions`), safely calculated rates (`delay_rate`, `exception_rate`, `on_time_delivery_rate`), Chart.js status and carrier breakdowns, an interactive Leaflet + OpenStreetMap Logistics Overview Map, recent/delayed shipments, and open exceptions.
 - **Master Data Management (Carriers & Locations)**
   - Web listing for `admin` and `operator` (`/carriers`, `/locations`), plus full Web CRUD for `admin` (`/admin/carriers/*`, `/admin/locations/*`).
+  - Optional Admin coordinate lookup (`GET /admin/locations/geocode`) powered by `GeocodingService` (OpenStreetMap Nominatim with identifiable `User-Agent`, request throttling, 24h caching, timeout handling, and manual coordinate fallback).
   - REST API listing (`GET /api/carriers`, `GET /api/locations`) and creation (`POST /api/carriers`, `POST /api/locations`).
   - Deletion is blocked cleanly when referenced by shipments or tracking events (`ON DELETE RESTRICT`).
 - **Shipment Management**
@@ -56,17 +59,19 @@ Verified against `composer.json`, `package.json`, Blade templates, and the deplo
   - `TrackingService` records tracking events inside `DB::transaction` with `lockForUpdate()`, validating chronological `occurred_at`, configurable future tolerance (`cargotrace.tracking.future_tolerance_minutes`), and `ShipmentStatus::canTransitionTo()`.
   - Transitioning to `DELIVERED` automatically sets `actual_arrival`.
   - `resources/views/shipments/show.blade.php` renders a Leaflet + OpenStreetMap route and tracking timeline map.
-- **Deterministic ETA & Delay Severity (`EtaService`)**
+- **Deterministic ETA, Delay Severity & Automatic Delay Notifications (`EtaService`)**
   - Updates `estimated_arrival` via `PATCH /shipments/{id}/eta` (Web) and recalculates automatically on shipment updates and tracking events.
   - Compares `actual_arrival` (for `DELIVERED`) or `estimated_arrival` against `expected_arrival`, classifying `delay_severity` (`LOW`, `MEDIUM`, `HIGH`) using configurable thresholds in `config/cargotrace.php`.
+  - When a shipment reaches `DELAY_THRESHOLD_HOURS`, `EtaService` creates duplicate-safe `SHIPMENT_DELAYED` in-app notifications for the owning customer and operators without notifying unrelated customers or triggering on page refreshes.
 - **Informational Weather Context (`WeatherService`)**
   - `GET /shipments/{id}/weather` (`ShipmentWeatherController`) fetches current weather at the shipment's latest tracked coordinates (falling back to the origin port) from Open-Meteo (`WeatherService`), reading `cargotrace.external_apis.open_meteo` settings (`base_url`, `timeout_seconds`, `cache_ttl_seconds`) without duplicating `/v1` or `/forecast`, caching responses, handling outages gracefully, and presenting weather strictly as informational context rather than a delay calculation input.
 - **Exception Management (`ExceptionService`)**
+  - Centralized Global Exceptions page (`/exceptions`) for `admin` and `operator` with search (shipment number or description), status filter, severity filter, pagination, and links to shipment/exception management, alongside per-shipment pages (`/shipments/{shipmentId}/exceptions`).
   - Records operational exceptions (`CUSTOMS_HOLD`, `WEATHER_DELAY`, `PORT_CONGESTION`, `DAMAGED`, `MISROUTED`, `DOCUMENTATION_ISSUE`) via Web and API.
   - Enforces `OPEN -> INVESTIGATING -> RESOLVED` transitions (`resolved_at` set automatically when resolved), returns `422` JSON errors on invalid API transitions and safe validation redirects on invalid Web transitions, and atomically creates `AuditLog` and customer `Notification` records in the same database transaction.
-- **Notifications & Admin Audit Logs**
-  - **Notifications** (`/notifications`, `PATCH /notifications/{notification}/read`): Authenticated users view their own notifications (type, message, shipment link, timestamp, read/unread state) and mark their own notifications as read.
-  - **Audit Logs** (`/admin/audit-logs`): Admin-only read-only viewer displaying recorded actions, entity type, entity ID, actor, and timestamp.
+- **Notifications & Broader Audit Logging (`AuditLogService`)**
+  - **Notifications** (`/notifications`, `PATCH /notifications/{notification}/read`): Authenticated users view their own notifications (exception alerts and automatic `SHIPMENT_DELAYED` alerts) and mark their own notifications as read.
+  - **Audit Logs** (`/admin/audit-logs`): Admin-only read-only viewer displaying recorded actions across shipment CRUD, tracking additions, shipment status changes, ETA updates, exception create/transition, carrier/location CRUD, and user registrations (`AuditLogService` strips sensitive keys such as passwords, tokens, and API secrets).
 
 ---
 
@@ -74,9 +79,9 @@ Verified against `composer.json`, `package.json`, Blade templates, and the deplo
 
 | Role (`App\Enums\UserRole`) | Permissions (Verified in Routes, Middleware & Policies) |
 |---|---|
-| `admin` | Full administrative access: view users (`/admin/users`, `/api/admin/users`) and read-only audit logs (`/admin/audit-logs`), full Carrier & Location CRUD, create/view/update/delete Shipments (deletion blocked when history exists), update ETA, add tracking events, create/transition exceptions, and view own notifications. |
-| `operator` | View Carriers & Locations; create/view/update Shipments; update ETA; add tracking events; create and transition Shipment Exceptions; view Dashboard and own notifications. Blocked (`403`) from Admin user/audit-log/carrier/location write routes and shipment deletion. |
-| `customer` | Self-register via `/register` or `/api/register`; view **only their own** Shipments, Dashboard metrics, Tracking Events, Shipment Exceptions, Weather card, and Notifications (plus mark own notifications as read). Blocked (`403`/`404`) from other customers' records and all write/admin operations. |
+| `admin` | Full administrative access: view users (`/admin/users`, `/api/admin/users`) and read-only audit logs (`/admin/audit-logs`), full Carrier & Location CRUD (including Nominatim lookup `/admin/locations/geocode`), create/view/update/delete Shipments (deletion blocked when history exists), update ETA, add tracking events, view Global Exceptions (`/exceptions`) and create/transition exceptions, view Dashboard (`/dashboard`, `/api/dashboard/summary`), and view own notifications. |
+| `operator` | View Carriers & Locations; create/view/update Shipments; update ETA; add tracking events; view Global Exceptions (`/exceptions`) and create/transition Shipment Exceptions; view Dashboard (`/dashboard`, `/api/dashboard/summary`) and own notifications. Blocked (`403`) from Admin user/audit-log/carrier/location write/geocode routes and shipment deletion. |
+| `customer` | Self-register via `/register` or `/api/register`; view **only their own** Shipments, Dashboard metrics (`/dashboard`, `/api/dashboard/summary`), Tracking Events, Shipment Exceptions, Weather card, and Notifications (plus mark own notifications as read). Blocked (`403`/`404`) from other customers' records, `/exceptions`, and all write/admin operations. |
 
 ---
 
@@ -167,6 +172,7 @@ All REST API endpoints are defined in `routes/api.php` under `/api` and return J
 | **Auth** | `POST /api/register` | Public (assigns `customer` role) |
 | **Auth** | `POST /api/login` | Public (`throttle:login`) |
 | **Auth** | `POST /api/logout`, `GET /api/user` | Authenticated (`auth:sanctum`) |
+| **Dashboard** | `GET /api/dashboard/summary` | Authenticated (role-scoped via `visibleTo`) |
 | **Shipments** | `GET /api/shipments`, `GET /api/shipments/{id}` | Authenticated (`visibleTo` scope) |
 | **Shipments** | `POST /api/shipments`, `PUT\|PATCH /api/shipments/{id}` | `admin`, `operator` |
 | **Shipments** | `DELETE /api/shipments/{id}` | `admin` (blocked if history exists) |
@@ -197,7 +203,7 @@ php artisan test
 ```
 
 Verified full-suite result (recorded in [docs/TEST_RESULTS.md](docs/TEST_RESULTS.md)):
-- **143 tests passed, 616 assertions, 0 failures** across 17 Feature test suites (`tests/Feature/`) and 3 Unit test suites (`tests/Unit/`).
+- **153 tests passed, 701 assertions, 0 failures** across 18 Feature test suites (`tests/Feature/`) and 3 Unit test suites (`tests/Unit/`).
 
 ---
 
@@ -213,10 +219,10 @@ Verified full-suite result (recorded in [docs/TEST_RESULTS.md](docs/TEST_RESULTS
 
 ## 11. Known Scope Boundaries
 
-- **Geocoding Service**: `config/cargotrace.php` defines Nominatim configuration keys, but a `GeocodingService` class is not implemented; locations store explicit latitude/longitude coordinates.
-- **API Parity**: Carrier/Location update & delete actions, ETA updates (`PATCH /shipments/{id}/eta`), weather lookups (`GET /shipments/{id}/weather`), notifications, and audit logs are exposed as Web routes rather than `/api/*` endpoints.
+- **API Parity**: Carrier/Location update & delete actions, ETA updates (`PATCH /shipments/{id}/eta`), weather lookups (`GET /shipments/{id}/weather`), global/per-shipment Web notification pages, and admin audit log browsing are exposed as Web routes rather than `/api/*` endpoints.
 - **Frontend Assets**: Blade views use Tailwind CSS CDN, Chart.js CDN, and Leaflet CDN (`unpkg`) directly; Vite (`package.json`) is available in the repo but not required at runtime by the current views.
 - **`ShipmentItem`**: Modeled in Eloquent and database schema (`shipment_items`), without dedicated Web/API CRUD endpoints.
+- **Map & Geocoding Design**: Leaflet maps display stored database coordinates (not live GPS telemetry), and Nominatim geocoding (`GeocodingService`) is an optional admin helper with manual coordinate fallback.
 
 ---
 

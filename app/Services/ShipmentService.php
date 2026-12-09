@@ -12,8 +12,9 @@ use Illuminate\Validation\ValidationException;
 
 class ShipmentService
 {
-        public function __construct(
-        private readonly EtaService $etaService
+    public function __construct(
+        private readonly EtaService $etaService,
+        private readonly AuditLogService $auditLogs
     ) {
     }
 
@@ -118,16 +119,37 @@ class ShipmentService
             $data['estimated_arrival'] = null;
             $data['actual_arrival'] = null;
 
-            return Shipment::create($data)->load([
+            $shipment = Shipment::create($data)->load([
                 'customer',
                 'carrier',
                 'origin',
                 'destination',
             ]);
+
+            $this->auditLogs->record(
+                $actor,
+                'SHIPMENT_CREATED',
+                Shipment::class,
+                $shipment->id,
+                null,
+                [
+                    'shipment_number' => $shipment->shipment_number,
+                    'customer_id' => $shipment->customer_id,
+                    'carrier_id' => $shipment->carrier_id,
+                    'origin_id' => $shipment->origin_id,
+                    'destination_id' => $shipment->destination_id,
+                    'cargo_type' => $shipment->cargo_type,
+                    'current_status' => $shipment->current_status?->value,
+                    'expected_departure' => $shipment->expected_departure?->toISOString(),
+                    'expected_arrival' => $shipment->expected_arrival?->toISOString(),
+                ]
+            );
+
+            return $shipment;
         });
     }
 
-        public function update(Shipment $shipment, array $data): Shipment
+    public function update(Shipment $shipment, array $data): Shipment
     {
         return DB::transaction(function () use ($shipment, $data) {
             // Identity and lifecycle fields cannot be changed through a normal update.
@@ -141,17 +163,50 @@ class ShipmentService
                 $data['actual_arrival']
             );
 
+            $trackableKeys = array_keys($data);
+            $oldSnapshot = $shipment->only($trackableKeys);
+
             $shipment->update($data);
 
             // Recalculate delay whenever expected or estimated arrival changes.
             $this->etaService->calculateAndUpdate($shipment);
 
-            return $shipment->refresh()->load([
+            $fresh = $shipment->refresh()->load([
                 'customer',
                 'carrier',
                 'origin',
                 'destination',
             ]);
+
+            $newSnapshot = $fresh->only($trackableKeys);
+            $changedOld = [];
+            $changedNew = [];
+            foreach ($trackableKeys as $key) {
+                $oldVal = $oldSnapshot[$key] instanceof \DateTimeInterface
+                    ? $oldSnapshot[$key]->format(\DateTimeInterface::ATOM)
+                    : $oldSnapshot[$key];
+                $newVal = $newSnapshot[$key] instanceof \DateTimeInterface
+                    ? $newSnapshot[$key]->format(\DateTimeInterface::ATOM)
+                    : $newSnapshot[$key];
+
+                if ((string) $oldVal !== (string) $newVal) {
+                    $changedOld[$key] = $oldVal;
+                    $changedNew[$key] = $newVal;
+                }
+            }
+
+            if ($changedNew !== []) {
+                $this->auditLogs->record(
+                    $this->auditLogs->resolveActor(),
+                    'SHIPMENT_UPDATED',
+                    Shipment::class,
+                    $fresh->id,
+                    $changedOld,
+                    $changedNew
+                );
+            }
+
+            return $fresh;
         });
     }
 
@@ -166,8 +221,25 @@ class ShipmentService
             ]);
         }
 
-        DB::transaction(function () use ($shipment) {
+        $shipmentId = $shipment->id;
+        $snapshot = [
+            'shipment_number' => $shipment->shipment_number,
+            'customer_id' => $shipment->customer_id,
+            'carrier_id' => $shipment->carrier_id,
+            'current_status' => $shipment->current_status?->value,
+        ];
+
+        DB::transaction(function () use ($shipment, $shipmentId, $snapshot) {
             $shipment->delete();
+
+            $this->auditLogs->record(
+                $this->auditLogs->resolveActor(),
+                'SHIPMENT_DELETED',
+                Shipment::class,
+                $shipmentId,
+                $snapshot,
+                null
+            );
         });
     }
 

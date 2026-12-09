@@ -46,6 +46,6 @@ class NotificationController extends Controller
 
         return redirect()
             ->route('notifications.index')
-            ->with('success', 'Notifikasi ditandai sudah dibaca.');
+            ->with('success', 'Notification marked as read.');
     }
 }

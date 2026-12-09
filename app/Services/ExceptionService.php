@@ -11,10 +11,51 @@ use App\Models\Shipment;
 use App\Models\ShipmentException;
 use App\Models\User;
 use DomainException;
+use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\DB;
 
 class ExceptionService
 {
+    /**
+     * List exceptions visible to the user with optional search, status, and severity filters.
+     *
+     * @param  array<string, mixed>  $filters
+     */
+    public function listVisible(
+        User $user,
+        array $filters = [],
+        int $perPage = 15
+    ): LengthAwarePaginator {
+        $query = ShipmentException::query()
+            ->whereHas('shipment', fn ($builder) => $builder->visibleTo($user))
+            ->with([
+                'shipment:id,shipment_number,customer_id,current_status',
+                'shipment.customer:id,name',
+                'creator:id,name',
+            ]);
+
+        if (! empty($filters['search'])) {
+            $search = trim((string) $filters['search']);
+            $query->where(function ($builder) use ($search): void {
+                $builder->where('description', 'like', "%{$search}%")
+                    ->orWhereHas('shipment', fn ($shipQuery) => $shipQuery->where('shipment_number', 'like', "%{$search}%"));
+            });
+        }
+
+        if (! empty($filters['status'])) {
+            $query->where('status', (string) $filters['status']);
+        }
+
+        if (! empty($filters['severity'])) {
+            $query->where('severity', (string) $filters['severity']);
+        }
+
+        return $query
+            ->orderByDesc('detected_at')
+            ->orderByDesc('id')
+            ->paginate($perPage)
+            ->withQueryString();
+    }
     /**
      * Create a permanent exception record, notify the shipment customer,
      * and write an audit entry in one database transaction.

@@ -8,12 +8,17 @@ use App\Http\Requests\Auth\LoginRequest;
 use App\Http\Requests\Auth\RegisterRequest;
 use App\Http\Resources\UserResource;
 use App\Models\User;
+use App\Services\AuditLogService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
 
 class AuthController extends Controller
 {
+    public function __construct(
+        private readonly AuditLogService $auditLogs
+    ) {}
+
     public function register(RegisterRequest $request): JsonResponse
     {
         $validated = $request->validated();
@@ -27,6 +32,19 @@ class AuthController extends Controller
 
         $tokenName = $validated['device_name'] ?? 'api-token';
         $plainTextToken = $user->createToken($tokenName)->plainTextToken;
+
+        $this->auditLogs->record(
+            $user,
+            'USER_REGISTERED',
+            User::class,
+            $user->id,
+            null,
+            [
+                'name' => $user->name,
+                'email' => $user->email,
+                'role' => $user->role->value,
+            ]
+        );
 
         return response()->json([
             'message' => 'Registration successful.',
@@ -50,6 +68,19 @@ class AuthController extends Controller
 
         $tokenName = $validated['device_name'] ?? 'api-token';
         $plainTextToken = $user->createToken($tokenName)->plainTextToken;
+
+        $this->auditLogs->record(
+            $user,
+            'USER_REGISTERED',
+            User::class,
+            $user->id,
+            null,
+            [
+                'name' => $user->name,
+                'email' => $user->email,
+                'role' => $user->role->value,
+            ]
+        );
 
         return response()->json([
             'message' => 'Login successful.',

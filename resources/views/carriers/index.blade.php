@@ -6,7 +6,7 @@
 <div class="flex flex-wrap justify-between items-center gap-4 mb-6">
     <div>
         <h1 class="text-2xl font-bold tracking-tight text-slate-900">Carriers</h1>
-        <p class="text-sm text-slate-500 mt-0.5">Daftar perusahaan pengangkut yang terdaftar.</p>
+        <p class="text-sm text-slate-500 mt-0.5">Registered shipping and freight carriers.</p>
     </div>
 
     @if(auth()->user()->isAdmin())
@@ -15,7 +15,7 @@
             <svg class="w-4 h-4 text-[#E7CA7E]" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
                 <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/>
             </svg>
-            <span>Tambah Carrier</span>
+            <span>New Carrier</span>
         </a>
     @endif
 </div>
@@ -25,12 +25,12 @@
         <table class="w-full text-sm text-left">
             <thead class="bg-[#F9F7FD] border-b border-purple-100 text-xs font-bold uppercase tracking-wider text-slate-500">
                 <tr>
-                    <th class="px-5 py-3.5">Nama</th>
-                    <th class="px-5 py-3.5">Kode</th>
+                    <th class="px-5 py-3.5">Name</th>
+                    <th class="px-5 py-3.5">Code</th>
                     <th class="px-5 py-3.5">Email</th>
                     <th class="px-5 py-3.5">Status</th>
                     @if(auth()->user()->isAdmin())
-                        <th class="px-5 py-3.5 text-right">Aksi</th>
+                        <th class="px-5 py-3.5 text-right">Actions</th>
                     @endif
                 </tr>
             </thead>
@@ -48,11 +48,11 @@
                         <td class="px-5 py-3.5">
                             @if($carrier->is_active)
                                 <span class="inline-flex items-center rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-700 ring-1 ring-emerald-200/70">
-                                    Aktif
+                                    Active
                                 </span>
                             @else
                                 <span class="inline-flex items-center rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-semibold text-slate-600 ring-1 ring-slate-200/70">
-                                    Tidak aktif
+                                    Inactive
                                 </span>
                             @endif
                         </td>
@@ -65,12 +65,12 @@
                                 </a>
 
                                 <form method="POST" action="{{ route('admin.carriers.destroy', $carrier) }}"
-                                      class="inline" onsubmit="return confirm('Hapus carrier ini?')">
+                                      class="inline" onsubmit="return confirm('Delete this carrier?')">
                                     @csrf
                                     @method('DELETE')
                                     <button type="submit"
                                             class="inline-flex items-center rounded-lg border border-rose-200 bg-rose-50 px-2.5 py-1 text-xs font-semibold text-rose-700 hover:bg-rose-100">
-                                        Hapus
+                                        Delete
                                     </button>
                                 </form>
                             </td>
@@ -78,7 +78,7 @@
                     </tr>
                 @empty
                     <tr>
-                        <td colspan="5" class="px-5 py-10 text-center text-slate-500">Belum ada carrier.</td>
+                        <td colspan="5" class="px-5 py-10 text-center text-slate-500">No carriers found.</td>
                     </tr>
                 @endforelse
             </tbody>

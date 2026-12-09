@@ -121,6 +121,20 @@
                             <span class="ml-auto w-1.5 h-1.5 rounded-full bg-[#E5C76B]"></span>
                         @endif
                     </a>
+
+                    @if($currentUser && ($currentUser->isAdmin() || $currentUser->isOperator()))
+                        @php $isExceptions = request()->routeIs('exceptions.*', 'shipments.exceptions.*'); @endphp
+                        <a href="{{ route('exceptions.index') }}"
+                           class="flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition-all {{ $isExceptions ? 'bg-white/10 text-white font-semibold ring-1 ring-[#E5C76B]/50 shadow-sm' : 'text-purple-100/75 hover:bg-white/5 hover:text-white' }}">
+                            <svg class="w-4 h-4 shrink-0 {{ $isExceptions ? 'text-[#E5C76B]' : 'text-purple-300/70' }}" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/>
+                            </svg>
+                            <span>Exceptions</span>
+                            @if($isExceptions)
+                                <span class="ml-auto w-1.5 h-1.5 rounded-full bg-[#E5C76B]"></span>
+                            @endif
+                        </a>
+                    @endif
                 </div>
             </div>
 

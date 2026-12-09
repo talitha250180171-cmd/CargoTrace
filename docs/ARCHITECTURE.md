@@ -30,7 +30,7 @@ flowchart TD
         AUTH_WEB["Session Auth (auth / guest)"]
         AUTH_API["Sanctum Bearer Auth (auth:sanctum)"]
         THROTTLE["Login Rate Limiter (throttle:login)"]
-        ROLE_MW["RoleMiddleware (role:admin)"]
+        ROLE_MW["RoleMiddleware (role:admin, role:admin,operator)"]
     end
 
     subgraph ValidationAuthz["Validation & Authorization"]
@@ -40,7 +40,7 @@ flowchart TD
 
     subgraph Controllers["Thin Controllers & API Serialization"]
         WEB_CTRL["Web Controllers (Auth, Dashboard, Notification, Admin\\User, Admin\\AuditLog, Carrier, Location, Shipment, ShipmentEta, ShipmentWeather, Tracking, ShipmentException)"]
-        API_CTRL["API Controllers + Resources (Auth, Admin\\User, Carrier, Location, Shipment, Tracking, ShipmentException)"]
+        API_CTRL["API Controllers + Resources (Auth, Dashboard, Admin\\User, Carrier, Location, Shipment, Tracking, ShipmentException)"]
     end
 
     subgraph Services["Business Logic Layer (app/Services)"]
@@ -52,10 +52,13 @@ flowchart TD
         CAR_SVC["CarrierService"]
         LOC_SVC["LocationService"]
         WX_SVC["WeatherService"]
+        GEO_SVC["GeocodingService"]
+        AUDIT_SVC["AuditLogService"]
     end
 
     subgraph External["External APIs & Cloud Infrastructure"]
         OPEN_METEO["Open-Meteo API (CC BY 4.0 Weather)"]
+        NOMINATIM["OpenStreetMap Nominatim (Geocoding)"]
         OSM_TILES["OpenStreetMap Tile Servers"]
         RAILWAY["Railway Hosting Platform"]
     end
@@ -115,31 +118,43 @@ flowchart TD
     WEB_CTRL --> CAR_SVC
     WEB_CTRL --> LOC_SVC
     WEB_CTRL --> WX_SVC
+    WEB_CTRL --> GEO_SVC
+    WEB_CTRL --> AUDIT_SVC
     WEB_CTRL --> AUDIT_NOTIF_MODELS
 
+    API_CTRL --> DASH_SVC
     API_CTRL --> SHIP_SVC
     API_CTRL --> TRACK_SVC
     API_CTRL --> EXC_SVC
     API_CTRL --> CAR_SVC
     API_CTRL --> LOC_SVC
+    API_CTRL --> AUDIT_SVC
 
     SHIP_SVC --> ETA_SVC
     TRACK_SVC --> ETA_SVC
+    SHIP_SVC --> AUDIT_SVC
+    TRACK_SVC --> AUDIT_SVC
+    CAR_SVC --> AUDIT_SVC
+    LOC_SVC --> AUDIT_SVC
     WX_SVC --> OPEN_METEO
+    GEO_SVC --> NOMINATIM
 
     DASH_SVC --> MODELS
     SHIP_SVC --> MODELS
     TRACK_SVC --> MODELS
     ETA_SVC --> MODELS
+    ETA_SVC --> AUDIT_NOTIF_MODELS
     CAR_SVC --> MODELS
     LOC_SVC --> MODELS
     EXC_SVC --> MODELS
     EXC_SVC --> AUDIT_NOTIF_MODELS
+    AUDIT_SVC --> AUDIT_NOTIF_MODELS
 
     MODELS --> GUARDS
     GUARDS --> MYSQL_CORE
     AUDIT_NOTIF_MODELS --> MYSQL_HIST
     WX_SVC --> MYSQL_HIST
+    GEO_SVC --> MYSQL_HIST
 ```
 
 ---
@@ -178,14 +193,15 @@ flowchart TD
   - `NotificationController`: lists notifications belonging to the authenticated user (`/notifications`) and marks individual owned notifications as read (`PATCH /notifications/{notification}/read`).
   - `Admin\UserController`: read-only paginated user directory (`admin` only).
   - `Admin\AuditLogController`: read-only paginated audit log viewer (`admin` only, `/admin/audit-logs`).
-  - `CarrierController` & `LocationController`: listing (`admin` + `operator`) and create/edit/delete CRUD (`admin`).
+  - `CarrierController` & `LocationController`: listing (`admin` + `operator`), Admin-only create/edit/delete CRUD, and throttled Admin Nominatim lookup (`GET /admin/locations/geocode`).
   - `ShipmentController`: paginated shipment search/filter/sort index, create/edit views, detail view, and deletion guard.
-  - `ShipmentEtaController`: updates `estimated_arrival` on non-terminal shipments and invokes `EtaService`.
+  - `ShipmentEtaController`: updates `estimated_arrival` on non-terminal shipments, invokes `EtaService`, and records `SHIPMENT_ETA_UPDATED` audit logs.
   - `ShipmentWeatherController`: authorizes shipment visibility (`findVisible` + `view` policy), resolves latest tracked or origin coordinates, and returns JSON weather data from `WeatherService`.
   - `TrackingController`: appends tracking events via `TrackingService`.
-  - `ShipmentExceptionController`: lists exceptions, creates exceptions, and transitions exception status (converting invalid `DomainException` transitions into Web validation redirects).
+  - `ShipmentExceptionController`: global filterable exception view (`/exceptions` for `admin`/`operator`), per-shipment exception listing/creation, and exception status transitions (converting invalid `DomainException` transitions into Web validation redirects).
 - **API Controllers (`app/Http/Controllers/Api/`)**:
-  - `AuthController`: Sanctum token issuance (`register`, `login`), token revocation (`logout`), and current user (`user` via `UserResource`).
+  - `AuthController`: Sanctum token issuance (`register` with `USER_REGISTERED` audit log, `login`), token revocation (`logout`), and current user (`user` via `UserResource`).
+  - `DashboardController`: `GET /api/dashboard/summary` returning role-scoped real DB stats, rates, charts, lists (`ShipmentResource` + exception summaries), map shipments, and scenario parameters.
   - `Admin\UserController`: paginated `UserResource` collection (`role:admin`) honoring `?per_page=` (`1–100`, defaulting to `cargotrace.pagination.per_page`).
   - `CarrierController` & `LocationController`: `index` (`CarrierResource`/`LocationResource`) and `store`.
   - `ShipmentController`: REST CRUD (`index`, `store`, `show`, `update`, `destroy`) returning `ShipmentResource` (including `delay_threshold_hours`, `delay_reason`, and eager-loaded `exceptions` on detail responses).
@@ -208,10 +224,12 @@ flowchart TD
 - **`DashboardService`**: computes `visibleTo($user)` KPIs (`total_shipments`, `in_transit_shipments`, `delivered_shipments`, `delayed_shipments`, `threshold_delayed_shipments`, `open_exceptions`), safe zero-division rates (`delay_rate`, `exception_rate`, `on_time_delivery_rate`), Chart.js status/carrier series, recent/delayed shipment lists, open exceptions, and map shipment coordinates.
 - **`ShipmentService`**: generates `CT-YYYYMMDD-XXXXXX` numbers, wraps create/update in `DB::transaction`, triggers `EtaService`, filters/paginates visible shipments, and blocks deletion when tracking history or exceptions exist.
 - **`TrackingService`**: uses `DB::transaction` + `lockForUpdate()`, validates chronological `occurred_at` with configurable future tolerance, enforces `ShipmentStatus::canTransitionTo()`, sets `actual_arrival` on `DELIVERED`, and recalculates delay via `EtaService`.
-- **`EtaService`**: evaluates `actual_arrival` (`DELIVERED`) or `estimated_arrival` against `expected_arrival` to compute `is_delayed`, `delay_hours`, and `delay_severity` (`LOW`, `MEDIUM`, `HIGH`).
-- **`ExceptionService`**: creates exceptions in `OPEN` status, executes locked transitions (`OPEN -> INVESTIGATING -> RESOLVED`, setting `resolved_at`), and records `AuditLog` and customer `Notification` rows atomically inside `DB::transaction`.
+- **`EtaService`**: evaluates `actual_arrival` (`DELIVERED`) or `estimated_arrival` against `expected_arrival` to compute `is_delayed`, `delay_hours`, and `delay_severity` (`LOW`, `MEDIUM`, `HIGH`), and creates duplicate-safe `SHIPMENT_DELAYED` notifications for the shipment owner and operators when delays meet `DELAY_THRESHOLD_HOURS`.
+- **`ExceptionService`**: provides role-scoped global listing (`listVisible`) with search/status/severity filters, creates exceptions in `OPEN` status, executes locked transitions (`OPEN -> INVESTIGATING -> RESOLVED`, setting `resolved_at`), and records `AuditLog` and customer `Notification` rows atomically inside `DB::transaction`.
+- **`AuditLogService`**: centralizes immutable `AuditLog` recording across shipment CRUD, tracking events, status transitions, ETA updates, carrier/location CRUD, and user registrations, recursively stripping sensitive keys (passwords, tokens, API secrets).
 - **`WeatherService`**: validates coordinates, rounds to 2 decimal places, reads `cargotrace.external_apis.open_meteo` (`base_url`, `timeout_seconds`, `cache_ttl_seconds`) while normalizing `/forecast`, caches responses in Laravel's `Cache` store, queries Open-Meteo, and returns safe `unavailable` payloads on network, HTTP, or payload errors. Strictly informational and independent of `EtaService`.
-- **`CarrierService` & `LocationService`**: handle paginated listing, creation, updates, and reference-checked deletion before hitting database FK constraints.
+- **`GeocodingService`**: resolves location queries through OpenStreetMap Nominatim (`cargotrace.external_apis.nominatim`) with an identifiable `User-Agent`, request timeout, response caching, coordinate validation, and graceful fallback so Location CRUD never depends on external geocoding uptime.
+- **`CarrierService` & `LocationService`**: handle paginated listing, creation, updates, reference-checked deletion before hitting database FK constraints, and audit logging.
 
 ### 3.4 Models, Guards, Seeders & Deployment (`app/Models/`, `database/`, Railway)
 - **Models**: `User`, `Carrier`, `Location`, `Shipment`, `ShipmentItem`, `TrackingEvent`, `ShipmentException`, `Notification`, `AuditLog`.
@@ -228,6 +246,6 @@ flowchart TD
 
 ## 4. Architectural Scope & Current Boundaries
 
-- **Audit Logs & Notifications**: `AuditLog` and `Notification` rows are generated by `ExceptionService`. Web routes provide user-scoped notifications (`/notifications`, `PATCH /notifications/{notification}/read`) and admin-only read-only audit logs (`/admin/audit-logs`), while REST `/api/*` endpoints for notifications and audit logs are not exposed.
-- **External API Scope**: `WeatherService` (Open-Meteo) is implemented and integrated into `shipments/show`; `GeocodingService` (Nominatim keys in `config/cargotrace.php`) is not implemented, so locations use explicit latitude and longitude values.
-- **Web vs. API Endpoint Parity**: Carrier/Location edit & delete, shipment ETA updates (`PATCH /shipments/{id}/eta`), weather lookup (`GET /shipments/{id}/weather`), and `ShipmentItem` CRUD do not have `/api/*` endpoints.
+- **Web vs. API Endpoint Parity**: Notifications (`/notifications`), admin audit logs (`/admin/audit-logs`), global exceptions (`/exceptions`), Carrier/Location edit & delete, shipment ETA updates (`PATCH /shipments/{id}/eta`), weather lookup (`GET /shipments/{id}/weather`), Nominatim geocoding lookup (`GET /admin/locations/geocode`), and `ShipmentItem` CRUD do not have `/api/*` endpoints.
+- **External API Resilience**: Both `WeatherService` (Open-Meteo) and `GeocodingService` (Nominatim) cache responses, handle HTTP/network failures gracefully, and never block core shipment or location workflows.
+- **Map Coordinates**: Interactive Leaflet maps render stored database coordinates from `locations` and `tracking_events` rather than live GPS telemetry.

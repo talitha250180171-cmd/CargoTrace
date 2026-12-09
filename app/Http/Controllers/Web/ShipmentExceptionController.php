@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Web;
 
 use App\Enums\ExceptionStatus;
+use App\Enums\Severity;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Exception\StoreShipmentExceptionRequest;
 use App\Http\Requests\Exception\UpdateShipmentExceptionStatusRequest;
@@ -19,6 +20,27 @@ class ShipmentExceptionController extends Controller
 {
     public function __construct(private ExceptionService $exceptionService)
     {
+    }
+
+    public function all(Request $request): View
+    {
+        $this->authorize('viewAny', ShipmentException::class);
+
+        $filters = $request->only(['search', 'status', 'severity']);
+        $perPage = (int) config('cargotrace.pagination.per_page', 15);
+
+        $exceptions = $this->exceptionService->listVisible(
+            $request->user(),
+            $filters,
+            $perPage
+        );
+
+        return view('exceptions.global', [
+            'exceptions' => $exceptions,
+            'filters' => $filters,
+            'statuses' => ExceptionStatus::cases(),
+            'severities' => Severity::cases(),
+        ]);
     }
 
     public function index(Request $request, int $shipmentId): View

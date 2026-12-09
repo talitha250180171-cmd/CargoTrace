@@ -33,7 +33,7 @@ class ShipmentEtaPageTest extends TestCase
         $this->actingAs($this->operator)
             ->get("/shipments/{$shipment->id}")
             ->assertOk()
-            ->assertSee('Tambah Tracking Event')
+            ->assertSee('Add Tracking Event')
             ->assertSee('ETA');
     }
 
@@ -44,7 +44,7 @@ class ShipmentEtaPageTest extends TestCase
         $this->actingAs($this->customer)
             ->get("/shipments/{$shipment->id}")
             ->assertOk()
-            ->assertDontSee('Tambah Tracking Event');
+            ->assertDontSee('Add Tracking Event');
     }
 
     public function test_customer_cannot_open_another_customers_shipment(): void

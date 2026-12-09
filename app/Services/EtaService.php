@@ -4,7 +4,10 @@ namespace App\Services;
 
 use App\Enums\Severity;
 use App\Enums\ShipmentStatus;
+use App\Enums\UserRole;
+use App\Models\Notification;
 use App\Models\Shipment;
+use App\Models\User;
 use InvalidArgumentException;
 
 class EtaService
@@ -45,7 +48,59 @@ class EtaService
             'delay_severity' => $severity,
         ])->save();
 
-        return $shipment->refresh();
+        $updated = $shipment->refresh();
+
+        $this->notifyDelayIfNeeded($updated);
+
+        return $updated;
+    }
+
+    /**
+     * Create in-app delay notifications for the shipment owner and operators
+     * without duplicating identical delay condition alerts.
+     */
+    private function notifyDelayIfNeeded(Shipment $shipment): void
+    {
+        if (! $shipment->is_delayed || $shipment->current_status === ShipmentStatus::CANCELLED) {
+            return;
+        }
+
+        $thresholdHours = max(0, (int) config('cargotrace.scenario.delay_threshold_hours', 12));
+        if ((float) $shipment->delay_hours < $thresholdHours) {
+            return;
+        }
+
+        $hours = number_format((float) $shipment->delay_hours, 2, '.', '');
+        $severity = $shipment->delay_severity?->value ?? Severity::LOW->value;
+        $message = "Shipment {$shipment->shipment_number} is delayed by {$hours} hours (severity: {$severity}).";
+
+        $operatorIds = User::query()
+            ->where('role', UserRole::OPERATOR->value)
+            ->pluck('id')
+            ->all();
+
+        $recipientIds = array_values(array_unique(array_filter(array_merge(
+            $shipment->customer_id ? [(int) $shipment->customer_id] : [],
+            array_map('intval', $operatorIds)
+        ))));
+
+        foreach ($recipientIds as $recipientId) {
+            $alreadyNotified = Notification::query()
+                ->where('user_id', $recipientId)
+                ->where('shipment_id', $shipment->id)
+                ->where('type', 'SHIPMENT_DELAYED')
+                ->where('message', $message)
+                ->exists();
+
+            if (! $alreadyNotified) {
+                Notification::create([
+                    'user_id' => $recipientId,
+                    'shipment_id' => $shipment->id,
+                    'type' => 'SHIPMENT_DELAYED',
+                    'message' => $message,
+                ]);
+            }
+        }
     }
 
     /**

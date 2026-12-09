@@ -6,7 +6,7 @@
 <div class="flex flex-wrap items-center justify-between gap-4 mb-6">
     <div>
         <h1 class="text-2xl font-bold tracking-tight text-slate-900">Audit Logs</h1>
-        <p class="text-sm text-slate-500 mt-0.5">Catatan aktivitas sistem (read-only, khusus Admin).</p>
+        <p class="text-sm text-slate-500 mt-0.5">System activity trail (read-only, Admin access only).</p>
     </div>
 
     <span class="inline-flex items-center rounded-full bg-[#241447] px-3 py-1 text-xs font-semibold text-[#E7CA7E]">
@@ -19,13 +19,13 @@
         <table class="w-full text-sm text-left">
             <thead class="bg-[#F9F7FD] border-b border-purple-100 text-xs font-bold uppercase tracking-wider text-slate-500">
                 <tr>
-                    <th class="px-5 py-3.5">Waktu</th>
-                    <th class="px-5 py-3.5">Aktor</th>
+                    <th class="px-5 py-3.5">Timestamp</th>
+                    <th class="px-5 py-3.5">Actor</th>
                     <th class="px-5 py-3.5">Action</th>
                     <th class="px-5 py-3.5">Entity Type</th>
                     <th class="px-5 py-3.5">Entity ID</th>
                     <th class="px-5 py-3.5">IP Address</th>
-                    <th class="px-5 py-3.5">Perubahan</th>
+                    <th class="px-5 py-3.5">Changes</th>
                 </tr>
             </thead>
             <tbody class="divide-y divide-slate-100">
@@ -71,7 +71,7 @@
                 @empty
                     <tr>
                         <td colspan="7" class="px-5 py-10 text-center text-slate-500">
-                            Belum ada catatan audit log.
+                            No audit log records found.
                         </td>
                     </tr>
                 @endforelse
